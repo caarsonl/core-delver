@@ -4,6 +4,7 @@ export class InputManager {
     this.keys = new Set();
     this.touch = new Set();
     this.jumpBuffer = 0;
+    this.explicitJumpBuffer = 0;
     this.attackQueued = false;
     this.dashQueued = false;
     this.interactQueued = false;
@@ -22,6 +23,8 @@ export class InputManager {
   clearAll() {
     this.keys.clear();
     this.touch.clear();
+    this.jumpBuffer = 0;
+    this.explicitJumpBuffer = 0;
     this.pointerAttack = false;
     this.activeTouches.clear();
     this.activePointers.clear();
@@ -32,7 +35,10 @@ export class InputManager {
 
   triggerActionDown(action) {
     if (!this.touch.has(action)) {
-      if (action === 'jump') this.jumpBuffer = 0.14;
+      if (action === 'jump') {
+        this.jumpBuffer = 0.14;
+        this.explicitJumpBuffer = 0.14;
+      }
       if (action === 'attack') this.attackQueued = true;
       if (action === 'dash') this.dashQueued = true;
       if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
@@ -84,7 +90,12 @@ export class InputManager {
         e.preventDefault();
       }
       if (!this.keys.has(code)) {
-        if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') this.jumpBuffer = 0.14;
+        if (code === 'Space') {
+          this.jumpBuffer = 0.14;
+          this.explicitJumpBuffer = 0.14;
+        } else if (code === 'KeyW' || code === 'ArrowUp') {
+          this.jumpBuffer = 0.14;
+        }
         if (code === 'KeyJ' || code === 'KeyZ') this.attackQueued = true;
         if (code === 'KeyK' || code === 'KeyX' || code === 'ShiftLeft' || code === 'ShiftRight') this.dashQueued = true;
         if (code === 'KeyF' || code === 'Enter') this.interactQueued = true;
@@ -279,6 +290,7 @@ export class InputManager {
 
   tick(dt) {
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
+    this.explicitJumpBuffer = Math.max(0, this.explicitJumpBuffer - dt);
   }
 
   get left() {
@@ -303,9 +315,22 @@ export class InputManager {
   consumeJump() {
     if (this.jumpBuffer > 0) {
       this.jumpBuffer = 0;
+      this.explicitJumpBuffer = 0;
       return true;
     }
     return false;
+  }
+  consumeExplicitJump() {
+    if (this.explicitJumpBuffer > 0) {
+      this.explicitJumpBuffer = 0;
+      this.jumpBuffer = 0;
+      return true;
+    }
+    return false;
+  }
+  clearJumpBuffer() {
+    this.jumpBuffer = 0;
+    this.explicitJumpBuffer = 0;
   }
   consumeAttack() {
     const v = this.attackQueued;

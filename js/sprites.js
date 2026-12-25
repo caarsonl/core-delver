@@ -9,10 +9,10 @@ const state = {
 
 export async function loadSprites() {
   const [manifest, playerImg, enemiesImg, portraitImg] = await Promise.all([
-    fetch('assets/sprites/manifest.json').then((r) => r.json()),
-    loadImg('assets/sprites/player_sheet.png'),
-    loadImg('assets/sprites/enemies_sheet.png'),
-    loadImg('assets/sprites/player_portrait.png'),
+    fetch('assets/sprites/manifest.json?v=4').then((r) => r.json()),
+    loadImg('assets/sprites/player_sheet.png?v=4'),
+    loadImg('assets/sprites/enemies_sheet.png?v=4'),
+    loadImg('assets/sprites/player_portrait.png?v=4'),
   ]);
   state.manifest = manifest;
   state.playerImg = playerImg;

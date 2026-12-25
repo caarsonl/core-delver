@@ -2,17 +2,17 @@ import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, ENEMY_STATS,
-} from './config.js';
-import { sfx } from './audio.js';
-import { loadSprites } from './sprites.js';
+} from './config.js?v=4';
+import { sfx } from './audio.js?v=4';
+import { loadSprites } from './sprites.js?v=4';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js';
-import { ParticleSystem } from './particles.js';
-import { buildWorld } from './level.js';
-import { InputManager } from './input.js';
-import { GameRenderer } from './renderer.js';
+} from './storage.js?v=4';
+import { ParticleSystem } from './particles.js?v=4';
+import { buildWorld } from './level.js?v=4';
+import { InputManager } from './input.js?v=4';
+import { GameRenderer } from './renderer.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 
@@ -723,31 +723,36 @@ class CoreDelverGame {
 
   // ==================== MAIN LOOP ====================
   loop(ts) {
-    const rawDt = (ts - this.lastFrameTs) / 1000;
-    this.lastFrameTs = ts;
-    const dt = Math.min(0.05, Math.max(0, rawDt));
-    this.time += dt;
+    try {
+      const rawDt = (ts - this.lastFrameTs) / 1000;
+      this.lastFrameTs = ts;
+      const dt = Math.min(0.05, Math.max(0, rawDt));
+      this.time += dt;
 
-    if (this.hitStop > 0) {
-      this.hitStop -= dt;
-    } else if (this.mode === 'playing') {
-      this.accumulator += dt;
-      const step = 1 / 60;
-      while (this.accumulator >= step) {
-        this.update(step);
-        this.accumulator -= step;
+      if (this.hitStop > 0) {
+        this.hitStop -= dt;
+      } else if (this.mode === 'playing') {
+        this.accumulator += dt;
+        const step = 1 / 60;
+        while (this.accumulator >= step) {
+          this.update(step);
+          this.accumulator -= step;
+        }
+      } else if (this.mode === 'menu') {
+        // Gentle living surface camera sway
+        this.player.animRow = 'idle';
+        this.player.animFrame = (this.time * 2.2) % 5;
+        const targetX = this.world.spawnX + 190 + Math.sin(this.time * 0.25) * 90;
+        const targetY = this.world.spawnY - 40;
+        this.snapCameraTo(targetX, targetY);
       }
-    } else if (this.mode === 'menu') {
-      // Gentle living surface camera sway
-      this.player.animRow = 'idle';
-      this.player.animFrame = (this.time * 2.2) % 5;
-      const targetX = this.world.spawnX + 190 + Math.sin(this.time * 0.25) * 90;
-      const targetY = this.world.spawnY - 40;
-      this.snapCameraTo(targetX, targetY);
-    }
 
-    this.renderer.render(this.ctx, this.viewW, this.viewH, this.cam, this.world, this, this.time);
-    requestAnimationFrame((nts) => this.loop(nts));
+      this.renderer.render(this.ctx, this.viewW, this.viewH, this.cam, this.world, this, this.time);
+    } catch (err) {
+      console.error('Game loop error:', err);
+    } finally {
+      requestAnimationFrame((nts) => this.loop(nts));
+    }
   }
 
   // ==================== SIMULATION ====================
@@ -854,12 +859,21 @@ class CoreDelverGame {
     p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 14);
     p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 14);
 
-    // Check ladder overlap & column
-    const midTile = this.getTileAt(p.x, p.y);
-    const footTile = this.getTileAt(p.x, p.y + p.h / 2 - 4);
-    const headTile = this.getTileAt(p.x, p.y - p.h / 2 + 4);
-    p.nearLadder = midTile === T.LADDER || footTile === T.LADDER || headTile === T.LADDER;
-    const ladderCol = Math.floor(p.x / TILE);
+    // Wide forgiving ladder overlap check (center + left/right edges + top-deck peek when pressing Down)
+    const sampleYs = [p.y - p.h / 2 + 4, p.y, p.y + p.h / 2 - 4];
+    if (this.input.down) sampleYs.push(p.y + p.h / 2 + 8);
+    const sampleXs = [p.x, p.x - 14, p.x + 14];
+    let foundLadderCol = -1;
+    for (let yi = 0; yi < sampleYs.length && foundLadderCol === -1; yi++) {
+      for (let xi = 0; xi < sampleXs.length; xi++) {
+        if (this.getTileAt(sampleXs[xi], sampleYs[yi]) === T.LADDER) {
+          foundLadderCol = Math.floor(sampleXs[xi] / TILE);
+          break;
+        }
+      }
+    }
+    p.nearLadder = foundLadderCol !== -1;
+    const ladderCol = foundLadderCol !== -1 ? foundLadderCol : Math.floor(p.x / TILE);
     document.querySelectorAll('.t-ladder').forEach((el) => el.classList.toggle('near-ladder', p.nearLadder));
 
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
@@ -867,12 +881,15 @@ class CoreDelverGame {
     const maxRun = PHYSICS.runSpeed * speedBonus;
 
     p.ladderBoostTimer = Math.max(0, (p.ladderBoostTimer || 0) - dt);
+    p.ladderRegrabCd = Math.max(0, (p.ladderRegrabCd || 0) - dt);
     p.ladderSliding = false;
 
-    if (p.nearLadder && (this.input.up || this.input.down)) {
+    if (p.nearLadder && p.ladderRegrabCd <= 0 && (this.input.up || this.input.down)) {
       if (!p.onLadder) {
         p.onLadder = true;
+        p.vy = 0;
         p.ladderRungTimer = 0.08;
+        this.input.clearJumpBuffer?.();
         sfx.rung();
       }
       p.jumpsLeft = 1 + (this.upgrades.boots > 0 ? 1 : 0);
@@ -961,10 +978,11 @@ class CoreDelverGame {
         }
       }
 
-      // Directional jump-off / vault from ladder!
-      if (this.input.consumeJump()) {
+      // Directional jump-off / vault ONLY on explicit Space or Touch JUMP (never W/ArrowUp!)
+      if (this.input.consumeExplicitJump()) {
         p.onLadder = false;
         p.ladderBoostTimer = 0;
+        p.ladderRegrabCd = 0.22;
         p.vy = PHYSICS.jumpVel * 0.94;
         if (moveDir !== 0) {
           p.vx = moveDir * maxRun * 1.05;
