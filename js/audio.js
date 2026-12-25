@@ -215,6 +215,16 @@ class SoundEngine {
     this.playTone(220, 0.42, 'sawtooth', 0.11, 240);
     this.playNoise(0.38, 0.12, 1600);
   }
+
+  rung() {
+    this.playNoise(0.032, 0.045, 540 + Math.random() * 140);
+    this.playTone(170 + Math.random() * 45, 0.04, 'triangle', 0.04, -35);
+  }
+
+  ladderBoost() {
+    this.playNoise(0.11, 0.08, 1200);
+    this.playTone(280, 0.15, 'triangle', 0.09, 220);
+  }
 }
 
 export const sfx = new SoundEngine();

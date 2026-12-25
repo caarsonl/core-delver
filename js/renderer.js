@@ -135,6 +135,20 @@ export class GameRenderer {
     const pl = game.player;
     const blink = pl.invuln > 0 && Math.floor(time * 22) % 2 === 0;
     const lungeX = pl.attackSwingTimer > 0 ? pl.facing * Math.sin((pl.attackSwingTimer / pl.attackSwingDur) * Math.PI) * 5 : 0;
+    const isClimbing = pl.animRow === 'climb';
+    if (isClimbing) {
+      // Soft upward pixel headlamp beam shining up the mine shaft rungs!
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 232, 130, 0.18)';
+      ctx.beginPath();
+      ctx.moveTo(pl.x - 6, pl.y - 18);
+      ctx.lineTo(pl.x - 28, pl.y - 72);
+      ctx.lineTo(pl.x + 28, pl.y - 72);
+      ctx.lineTo(pl.x + 6, pl.y - 18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
     drawPlayerFrame(
       ctx,
       pl.animRow,
@@ -142,7 +156,7 @@ export class GameRenderer {
       pl.x + lungeX,
       pl.y + pl.h / 2,
       1.56,
-      pl.facing < 0,
+      isClimbing ? false : pl.facing < 0,
       blink ? 0.45 : 1.0,
       pl.hitFlash > 0,
       pl.scaleX,
@@ -869,7 +883,11 @@ export class GameRenderer {
 
     const lampLevel = game.upgrades.lamp || 0;
     const lampRadius = 250 + lampLevel * 65 + Math.sin(time * 5) * 4;
-    punch(game.player.x + game.player.facing * 26, game.player.y - 10, lampRadius);
+    if (game.player.onLadder) {
+      punch(game.player.x, game.player.y - 36, lampRadius + 30);
+    } else {
+      punch(game.player.x + game.player.facing * 26, game.player.y - 10, lampRadius);
+    }
 
     for (const cp of world.checkpoints) {
       if (cp.active) punch(cp.x, cp.y - 44, 190);

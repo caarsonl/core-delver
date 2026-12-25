@@ -854,37 +854,72 @@ class CoreDelverGame {
     p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 14);
     p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 14);
 
-    // Check ladder overlap
+    // Check ladder overlap & column
     const midTile = this.getTileAt(p.x, p.y);
     const footTile = this.getTileAt(p.x, p.y + p.h / 2 - 4);
-    p.nearLadder = midTile === T.LADDER || footTile === T.LADDER;
+    const headTile = this.getTileAt(p.x, p.y - p.h / 2 + 4);
+    p.nearLadder = midTile === T.LADDER || footTile === T.LADDER || headTile === T.LADDER;
+    const ladderCol = Math.floor(p.x / TILE);
     document.querySelectorAll('.t-ladder').forEach((el) => el.classList.toggle('near-ladder', p.nearLadder));
-
-    if (p.nearLadder && (this.input.up || this.input.down)) {
-      p.onLadder = true;
-      p.jumpsLeft = 1 + (this.upgrades.boots > 0 ? 1 : 0);
-    } else if (!p.nearLadder) {
-      p.onLadder = false;
-    }
 
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
     const speedBonus = 1 + (this.upgrades.boots || 0) * 0.08;
     const maxRun = PHYSICS.runSpeed * speedBonus;
 
-    // Dash input
-    if (this.input.consumeDash() && p.dashCd <= 0 && p.dashTimer <= 0 && p.energy >= PHYSICS.dashCost) {
-      p.energy -= PHYSICS.dashCost;
-      p.dashTimer = PHYSICS.dashDur;
-      p.dashCd = PHYSICS.dashCooldown;
-      p.invuln = Math.max(p.invuln, PHYSICS.dashDur + 0.06);
+    p.ladderBoostTimer = Math.max(0, (p.ladderBoostTimer || 0) - dt);
+    p.ladderSliding = false;
+
+    if (p.nearLadder && (this.input.up || this.input.down)) {
+      if (!p.onLadder) {
+        p.onLadder = true;
+        p.ladderRungTimer = 0.08;
+        sfx.rung();
+      }
+      p.jumpsLeft = 1 + (this.upgrades.boots > 0 ? 1 : 0);
+    } else if (!p.nearLadder) {
+      // Smooth top-of-ladder mantle hop when climbing straight off the top rung!
+      if (p.onLadder && this.input.up && p.vy < 0) {
+        p.vy = -220;
+        p.scaleX = 0.88;
+        p.scaleY = 1.15;
+        sfx.jump(false);
+      }
       p.onLadder = false;
-      if (moveDir !== 0) p.facing = moveDir;
-      p.vx = p.facing * PHYSICS.dashSpeed;
-      p.vy = 0;
-      p.scaleX = 1.24;
-      p.scaleY = 0.82;
-      sfx.dash();
-      this.particles.burst(p.x, p.y + 8, 8, '#e8dcc8', 110, 0.28, 4, 80);
+      p.ladderBoostTimer = 0;
+    }
+
+    // Dash input: normal dash OR Ladder Boost / Fast Slide when climbing!
+    if (this.input.consumeDash() && p.dashCd <= 0 && p.dashTimer <= 0) {
+      if (p.onLadder && (this.input.up || this.input.down)) {
+        if (this.input.up && p.energy >= PHYSICS.ladderBoostCost) {
+          p.energy -= PHYSICS.ladderBoostCost;
+          p.ladderBoostTimer = PHYSICS.ladderBoostDur;
+          p.dashCd = 0.32;
+          p.scaleX = 0.82;
+          p.scaleY = 1.24;
+          sfx.ladderBoost();
+          this.particles.ring(p.x, p.y + p.h / 2 - 4, '#ffe175', 26, 0.25, 3);
+        } else if (this.input.down) {
+          // Fast slide start burst!
+          p.ladderSliding = true;
+          p.dashCd = 0.12;
+          sfx.dash();
+        }
+      } else if (p.energy >= PHYSICS.dashCost) {
+        p.energy -= PHYSICS.dashCost;
+        p.dashTimer = PHYSICS.dashDur;
+        p.dashCd = PHYSICS.dashCooldown;
+        p.invuln = Math.max(p.invuln, PHYSICS.dashDur + 0.06);
+        p.onLadder = false;
+        p.ladderBoostTimer = 0;
+        if (moveDir !== 0) p.facing = moveDir;
+        p.vx = p.facing * PHYSICS.dashSpeed;
+        p.vy = 0;
+        p.scaleX = 1.24;
+        p.scaleY = 0.82;
+        sfx.dash();
+        this.particles.burst(p.x, p.y + 8, 8, '#e8dcc8', 110, 0.28, 4, 80);
+      }
     }
 
     if (p.dashTimer > 0) {
@@ -892,13 +927,53 @@ class CoreDelverGame {
       this.afterimages.push({ x: p.x, y: p.y + p.h / 2, row: p.animRow, frame: p.animFrame, flip: p.facing < 0, alpha: 0.7, tilt: p.tilt || 0 });
     } else if (p.onLadder) {
       const climbDir = (this.input.down ? 1 : 0) - (this.input.up ? 1 : 0);
-      p.vy = climbDir * PHYSICS.climbSpeed;
-      p.vx = moveDir * maxRun * 0.58;
-      if (moveDir !== 0) p.facing = moveDir;
+      const ladderCenterX = (ladderCol + 0.5) * TILE;
+      // Fast ladder slide when holding down + dash OR during boost climb
+      const slideHeld = this.input.down && (this.input.keys.has('ShiftLeft') || this.input.keys.has('ShiftRight') || this.input.keys.has('KeyK') || this.input.keys.has('KeyX') || this.input.touch.has('dash'));
+      if (p.ladderBoostTimer > 0) {
+        p.vy = -PHYSICS.ladderBoostSpeed;
+        this.afterimages.push({ x: p.x, y: p.y + p.h / 2, row: 'climb', frame: p.animFrame, flip: false, alpha: 0.55, tilt: 0 });
+      } else if (slideHeld || p.ladderSliding) {
+        p.ladderSliding = true;
+        p.vy = PHYSICS.ladderSlideSpeed;
+        if (Math.random() < 0.55) {
+          this.particles.burst(p.x + (Math.random() - 0.5) * 14, p.y + 4, 1, '#e6b873', 45, 0.24, 3, 180);
+        }
+        this.afterimages.push({ x: p.x, y: p.y + p.h / 2, row: 'climb', frame: 0, flip: false, alpha: 0.4, tilt: 0 });
+      } else {
+        p.vy = climbDir * PHYSICS.climbSpeed;
+      }
+
+      // Smooth auto-center snap onto ladder rails when climbing vertically (still allows walking off sideways!)
+      if (moveDir === 0) {
+        p.vx = (ladderCenterX - p.x) * 10;
+      } else {
+        p.vx = moveDir * maxRun * 0.62;
+        p.facing = moveDir;
+      }
+
+      // Wooden rung click SFX synced to alternating hand-over-hand steps
+      if (Math.abs(p.vy) > 30 && !p.ladderSliding) {
+        p.ladderRungTimer = (p.ladderRungTimer || 0) - dt;
+        if (p.ladderRungTimer <= 0) {
+          p.ladderRungTimer = p.ladderBoostTimer > 0 ? 0.11 : 0.2;
+          sfx.rung();
+        }
+      }
+
+      // Directional jump-off / vault from ladder!
       if (this.input.consumeJump()) {
         p.onLadder = false;
-        p.vy = PHYSICS.jumpVel * 0.92;
+        p.ladderBoostTimer = 0;
+        p.vy = PHYSICS.jumpVel * 0.94;
+        if (moveDir !== 0) {
+          p.vx = moveDir * maxRun * 1.05;
+          p.facing = moveDir;
+        }
+        p.scaleX = 0.82;
+        p.scaleY = 1.22;
         sfx.jump(false);
+        this.particles.burst(p.x, p.y + p.h / 2 - 4, 5, '#d9cbb3', 90, 0.22, 3, 200);
       }
     } else {
       // Horizontal run
@@ -1038,21 +1113,30 @@ class CoreDelverGame {
       }
     } else if (p.onLadder) {
       p.animRow = 'climb';
-      if (Math.abs(p.vy) > 10 || Math.abs(p.vx) > 10) {
-        p.animTimer += dt * 13;
-        p.animFrame = p.animTimer % 5;
-        targetBob = Math.sin(this.time * 14) * 1.5;
+      if (p.ladderSliding) {
+        p.animFrame = 0;
+        targetBob = 1.5;
+      } else if (Math.abs(p.vy) > 10) {
+        p.animTimer += dt * (p.ladderBoostTimer > 0 ? 16 : 9);
+        p.animFrame = p.animTimer % 4;
+        targetBob = Math.sin(p.animTimer * Math.PI) * 1.2;
+      } else if (Math.abs(p.vx) > 10) {
+        p.animTimer += dt * 7;
+        p.animFrame = p.animTimer % 4;
+      } else {
+        p.animFrame = Math.floor(p.animFrame) % 4;
+        targetBob = Math.sin(this.time * 3.0) * 0.8;
       }
     } else if (!p.grounded) {
       p.animRow = 'jump';
       p.animFrame = p.vy < -110 ? 1 : p.vy < 110 ? 2 : 3;
-      targetTilt = speedRatio * 0.11 + (p.vy < 0 ? -p.facing * 0.04 : p.facing * 0.04);
+      targetTilt = speedRatio * 0.1 + (p.vy < 0 ? -p.facing * 0.04 : p.facing * 0.04);
     } else if (Math.abs(p.vx) > 18) {
       p.animRow = 'run';
-      p.animTimer += dt * (10 + Math.abs(speedRatio) * 6.5);
+      p.animTimer += dt * (8.5 + Math.abs(speedRatio) * 5.0);
       p.animFrame = p.animTimer % 6;
-      targetTilt = speedRatio * 0.11;
-      targetBob = -Math.abs(Math.sin(p.animTimer * (Math.PI / 3))) * 3.5;
+      targetTilt = speedRatio * 0.08;
+      targetBob = -Math.abs(Math.sin(p.animTimer * (Math.PI / 3))) * 1.4;
     } else {
       p.animRow = 'idle';
       p.animTimer += dt * 2.8;
