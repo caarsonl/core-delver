@@ -46,9 +46,10 @@ class CoreDelverGame {
     this.touchEnabled = this.prefs.touchMode !== null ? this.prefs.touchMode : this.input.touchCapable;
 
     this.bindUI();
-    this.input.attach(this.canvas, $('touch-controls'));
+    this.input.attach(this.canvas, $('touch-controls'), () => sfx.unlock());
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    window.visualViewport?.addEventListener('resize', () => this.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 180));
 
     // Focus camera nicely on the sunlit surface camp for the animated Main Menu!
@@ -425,6 +426,9 @@ class CoreDelverGame {
   }
 
   setMode(newMode) {
+    if (newMode !== 'playing') {
+      this.input.clearAll();
+    }
     this.mode = newMode;
     this.input.enabled = newMode === 'playing';
     const show = (id, on) => $(id).classList.toggle('hidden', !on);
@@ -691,8 +695,8 @@ class CoreDelverGame {
   // ==================== RESPONSIVE VIEWPORT ====================
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.viewW = window.innerWidth;
-    this.viewH = window.innerHeight;
+    this.viewW = Math.round(window.visualViewport?.width || window.innerWidth);
+    this.viewH = Math.round(window.visualViewport?.height || window.innerHeight);
     this.canvas.width = Math.floor(this.viewW * dpr);
     this.canvas.height = Math.floor(this.viewH * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

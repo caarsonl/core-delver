@@ -1,12 +1,8 @@
-// Unified Keyboard + Pointer + Multi-Touch input manager
+// Unified Keyboard + Mouse + iOS-safe Multi-Touch input manager
 export class InputManager {
   constructor() {
     this.keys = new Set();
     this.touch = new Set();
-    this.prevJump = false;
-    this.prevAttack = false;
-    this.prevDash = false;
-    this.prevInteract = false;
     this.jumpBuffer = 0;
     this.attackQueued = false;
     this.dashQueued = false;
@@ -17,11 +13,72 @@ export class InputManager {
     this.pointerAttack = false;
     this.enabled = true;
     this.touchCapable = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-    this.boundListeners = [];
+    this.activeTouches = new Map(); // touchId -> { action, el }
+    this.activePointers = new Map(); // pointerId -> { action, el }
+    this.touchContainer = null;
+    this.onUserGesture = null;
   }
 
-  attach(canvas, touchContainer) {
+  clearAll() {
+    this.keys.clear();
+    this.touch.clear();
+    this.pointerAttack = false;
+    this.activeTouches.clear();
+    this.activePointers.clear();
+    if (this.touchContainer) {
+      this.touchContainer.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'));
+    }
+  }
+
+  triggerActionDown(action) {
+    if (!this.touch.has(action)) {
+      if (action === 'jump') this.jumpBuffer = 0.14;
+      if (action === 'attack') this.attackQueued = true;
+      if (action === 'dash') this.dashQueued = true;
+      if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
+    }
+    this.touch.add(action);
+  }
+
+  syncTouchButtons() {
+    if (!this.touchContainer) return;
+    const heldActions = new Set();
+    for (const rec of this.activeTouches.values()) heldActions.add(rec.action);
+    for (const rec of this.activePointers.values()) heldActions.add(rec.action);
+
+    this.touch.clear();
+    for (const a of heldActions) this.touch.add(a);
+
+    this.touchContainer.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.classList.toggle('pressed', heldActions.has(btn.dataset.action));
+    });
+  }
+
+  findActionButtonAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const btn = el.closest('[data-action]');
+    return btn && this.touchContainer?.contains(btn) ? btn : null;
+  }
+
+  attach(canvas, touchContainer, onUserGesture = null) {
+    this.touchContainer = touchContainer;
+    this.onUserGesture = onUserGesture;
+
+    const unlock = () => {
+      if (this.onUserGesture) this.onUserGesture();
+    };
+
+    const isInsideScrollableModal = (target) => {
+      if (!target || !target.closest) return false;
+      const modal = target.closest('.modal-card, .overlay');
+      if (!modal) return false;
+      return !modal.classList.contains('hidden');
+    };
+
+    // ===== Keyboard =====
     const onKeyDown = (e) => {
+      unlock();
       const code = e.code;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
         e.preventDefault();
@@ -46,20 +103,65 @@ export class InputManager {
       this.keys.delete(e.code);
     };
 
-    const onBlur = () => {
-      this.keys.clear();
-      this.touch.clear();
-      this.pointerAttack = false;
-    };
+    const onResetAll = () => this.clearAll();
 
+    window.addEventListener('keydown', onKeyDown, { passive: false });
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onResetAll);
+    window.addEventListener('pagehide', onResetAll);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.clearAll();
+    });
+
+    // ===== Global iOS Safari long-press / selection / pinch / double-tap / drag shields =====
+    const blockEvent = (e) => {
+      if (e.target && e.target.closest && e.target.closest('input, textarea, select')) return;
+      e.preventDefault();
+    };
+    document.addEventListener('contextmenu', blockEvent, { passive: false });
+    document.addEventListener('selectstart', blockEvent, { passive: false });
+    document.addEventListener('dragstart', blockEvent, { passive: false });
+
+    // Prevent iOS Safari pinch-to-zoom gestures completely
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach((evt) => {
+      document.addEventListener(evt, (e) => e.preventDefault(), { passive: false });
+    });
+
+    // Prevent iOS long-press magnifying glass, callout & rubber-band scroll on canvas/HUD/buttons
+    const preventIOSTouchDefault = (e) => {
+      unlock();
+      if (isInsideScrollableModal(e.target)) return;
+      // Allow regular taps on normal buttons outside touch-controls (pause, mute, weapon bar, context prompt)
+      if (e.target && e.target.closest && e.target.closest('#hud button:not(.t-btn)')) {
+        // Still stop long-press callout on touchstart only if not a quick tap? No, keep click firing!
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+    };
+    document.addEventListener('touchstart', preventIOSTouchDefault, { passive: false });
+    document.addEventListener('touchmove', (e) => {
+      if (isInsideScrollableModal(e.target)) return;
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    // Also block long-press popup directly on canvas
+    canvas.addEventListener('touchstart', (e) => {
+      unlock();
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+    canvas.addEventListener('touchend', (e) => {
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
+    // ===== Mouse / Scroll on Desktop =====
     const onWheel = (e) => {
       if (!this.enabled) return;
       if (Math.abs(e.deltaY) > 6) {
         this.weaponCycleQueued = e.deltaY > 0 ? 1 : -1;
       }
     };
-
     const onMouseDown = (e) => {
+      unlock();
       if (e.button === 0 && e.target === canvas) {
         this.pointerAttack = true;
         this.attackQueued = true;
@@ -68,53 +170,111 @@ export class InputManager {
     const onMouseUp = () => {
       this.pointerAttack = false;
     };
-
-    window.addEventListener('keydown', onKeyDown, { passive: false });
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
     canvas.addEventListener('wheel', onWheel, { passive: true });
     canvas.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
 
-    // Multi-touch virtual buttons (pointer events + touch safety)
-    const buttons = touchContainer.querySelectorAll('[data-action]');
-    const activePointers = new Map(); // pointerId -> { action, el }
+    // ===== iOS-native Multi-Touch Virtual Controls (supports thumb-sliding!) =====
+    const isDirAction = (a) => a === 'left' || a === 'right' || a === 'up' || a === 'down';
 
-    const releasePointer = (pid) => {
-      const rec = activePointers.get(pid);
-      if (!rec) return;
-      activePointers.delete(pid);
-      // Only remove action if no other pointer holds it
-      let stillHeld = false;
-      for (const other of activePointers.values()) {
-        if (other.action === rec.action) stillHeld = true;
+    const onControlsTouchStart = (e) => {
+      unlock();
+      if (e.cancelable) e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const btn = this.findActionButtonAt(t.clientX, t.clientY);
+        if (!btn) continue;
+        const action = btn.dataset.action;
+        this.activeTouches.set(t.identifier, { action, el: btn });
+        this.triggerActionDown(action);
       }
-      if (!stillHeld) {
-        this.touch.delete(rec.action);
-        rec.el.classList.remove('pressed');
-      }
+      this.syncTouchButtons();
     };
 
-    buttons.forEach((btn) => {
-      const action = btn.dataset.action;
+    const onControlsTouchMove = (e) => {
+      if (e.cancelable) e.preventDefault();
+      let changed = false;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const prev = this.activeTouches.get(t.identifier);
+        if (!prev) continue;
+        // Allow smooth thumb sliding across D-pad buttons!
+        if (isDirAction(prev.action)) {
+          const btn = this.findActionButtonAt(t.clientX, t.clientY);
+          if (btn && isDirAction(btn.dataset.action)) {
+            if (btn.dataset.action !== prev.action) {
+              this.activeTouches.set(t.identifier, { action: btn.dataset.action, el: btn });
+              changed = true;
+            }
+          } else {
+            // Finger slid completely off D-pad
+            this.activeTouches.delete(t.identifier);
+            changed = true;
+          }
+        }
+      }
+      if (changed) this.syncTouchButtons();
+    };
+
+    const onControlsTouchEnd = (e) => {
+      if (e.cancelable) e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        this.activeTouches.delete(e.changedTouches[i].identifier);
+      }
+      // Safety net: if zero fingers remain on screen, guarantee nothing stays stuck!
+      if (e.touches && e.touches.length === 0) {
+        this.activeTouches.clear();
+      }
+      this.syncTouchButtons();
+    };
+
+    touchContainer.addEventListener('touchstart', onControlsTouchStart, { passive: false });
+    touchContainer.addEventListener('touchmove', onControlsTouchMove, { passive: false });
+    touchContainer.addEventListener('touchend', onControlsTouchEnd, { passive: false });
+    touchContainer.addEventListener('touchcancel', onControlsTouchEnd, { passive: false });
+
+    // Also attach direct safety touchstart/touchend handlers on each virtual button
+    // (stops iOS 15-18 from bubbling a synthetic callout on fast/long presses)
+    touchContainer.querySelectorAll('[data-action]').forEach((btn) => {
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      btn.addEventListener('selectstart', (e) => e.preventDefault());
+      // Desktop mouse fallback for testing touch pad with mouse
       btn.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch') return; // handled by native touch events above
+        unlock();
         e.preventDefault();
         btn.setPointerCapture?.(e.pointerId);
-        activePointers.set(e.pointerId, { action, el: btn });
-        if (!this.touch.has(action)) {
-          if (action === 'jump') this.jumpBuffer = 0.14;
-          if (action === 'attack') this.attackQueued = true;
-          if (action === 'dash') this.dashQueued = true;
-          if (navigator.vibrate) try { navigator.vibrate(10); } catch {}
-        }
-        this.touch.add(action);
-        btn.classList.add('pressed');
+        const action = btn.dataset.action;
+        this.activePointers.set(e.pointerId, { action, el: btn });
+        this.triggerActionDown(action);
+        this.syncTouchButtons();
       });
-      btn.addEventListener('pointerup', (e) => releasePointer(e.pointerId));
-      btn.addEventListener('pointercancel', (e) => releasePointer(e.pointerId));
-      btn.addEventListener('lostpointercapture', (e) => releasePointer(e.pointerId));
-      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+      const releasePtr = (e) => {
+        if (e.pointerType === 'touch') return;
+        this.activePointers.delete(e.pointerId);
+        this.syncTouchButtons();
+      };
+      btn.addEventListener('pointerup', releasePtr);
+      btn.addEventListener('pointercancel', releasePtr);
+      btn.addEventListener('lostpointercapture', releasePtr);
     });
+
+    // Global safety net: if an OS gesture swallows a touchend on a single button,
+    // resync activeTouches against window touchend/touchcancel!
+    const globalTouchRelease = (e) => {
+      if (e.touches && e.touches.length === 0 && this.activeTouches.size > 0) {
+        this.activeTouches.clear();
+        this.syncTouchButtons();
+      } else if (e.changedTouches && this.activeTouches.size > 0) {
+        let changed = false;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (this.activeTouches.delete(e.changedTouches[i].identifier)) changed = true;
+        }
+        if (changed) this.syncTouchButtons();
+      }
+    };
+    window.addEventListener('touchend', globalTouchRelease, { passive: true });
+    window.addEventListener('touchcancel', globalTouchRelease, { passive: true });
   }
 
   tick(dt) {
