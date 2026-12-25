@@ -1,4 +1,4 @@
-// Sprite atlas loader & crisp renderer for the extracted miner and enemy sheets
+// Sprite atlas loader & crisp nearest-neighbor pixel-art frame renderer
 const state = {
   loaded: false,
   manifest: null,
@@ -35,34 +35,46 @@ export function spritesReady() {
   return state.loaded;
 }
 
-export function drawPlayerFrame(ctx, row, frameIdx, cx, footY, scale = 1.0, flipX = false, alpha = 1.0, hitFlash = false, sx = 1, sy = 1) {
+export function drawPlayerFrame(
+  ctx, row, frameIdx, cx, footY,
+  scale = 1.56, flipX = false, alpha = 1.0, hitFlash = false,
+  sx = 1, sy = 1, tilt = 0, bobY = 0
+) {
   if (!state.loaded) return;
   const frames = state.manifest.player.rows[row] || state.manifest.player.rows.idle;
   const f = frames[Math.max(0, Math.min(frames.length - 1, Math.floor(frameIdx) % frames.length))];
   ctx.save();
-  ctx.translate(cx, footY);
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(cx, footY + bobY);
+  if (tilt) ctx.rotate(tilt);
   ctx.scale((flipX ? -1 : 1) * scale * sx, scale * sy);
   ctx.globalAlpha = alpha;
-  if (hitFlash) ctx.filter = 'brightness(2.4) saturate(0.2)';
-  // Frames are bottom-center anchored with 2px padding at bottom
+  if (hitFlash) ctx.filter = 'brightness(2.5) saturate(0.2)';
+  // Crisp pixel cells bottom-center anchored with 1px bottom margin
   ctx.drawImage(
     state.playerImg,
     f.x, f.y, f.w, f.h,
-    -f.w / 2, -f.h + 2, f.w, f.h
+    -f.w / 2, -f.h + 1, f.w, f.h
   );
   ctx.restore();
 }
 
-export function drawEnemyFrame(ctx, kind, frameIdx, cx, anchorY, scale = 1.0, flipX = false, hitFlash = false, centerAnchor = false, alpha = 1.0) {
+export function drawEnemyFrame(
+  ctx, kind, frameIdx, cx, anchorY,
+  scale = 1.0, flipX = false, hitFlash = false, centerAnchor = false,
+  alpha = 1.0, sx = 1, sy = 1, tilt = 0, bobY = 0
+) {
   if (!state.loaded) return;
   const frames = state.manifest.enemies.rows[kind];
   if (!frames) return;
   const f = frames[Math.max(0, Math.min(frames.length - 1, Math.floor(frameIdx) % frames.length))];
   ctx.save();
-  ctx.translate(cx, anchorY);
-  ctx.scale((flipX ? -1 : 1) * scale, scale);
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(cx, anchorY + bobY);
+  if (tilt) ctx.rotate(tilt);
+  ctx.scale((flipX ? -1 : 1) * scale * sx, scale * sy);
   ctx.globalAlpha = alpha;
-  if (hitFlash) ctx.filter = 'brightness(2.3) contrast(1.1)';
+  if (hitFlash) ctx.filter = 'brightness(2.4) contrast(1.1)';
   if (centerAnchor) {
     ctx.drawImage(
       state.enemiesImg,
@@ -70,11 +82,11 @@ export function drawEnemyFrame(ctx, kind, frameIdx, cx, anchorY, scale = 1.0, fl
       -f.w / 2, -f.h / 2, f.w, f.h
     );
   } else {
-    // Bottom-center anchored with 4px bottom margin
+    // Bottom-center anchored with 2px bottom margin
     ctx.drawImage(
       state.enemiesImg,
       f.x, f.y, f.w, f.h,
-      -f.w / 2, -f.h + 4, f.w, f.h
+      -f.w / 2, -f.h + 2, f.w, f.h
     );
   }
   ctx.restore();

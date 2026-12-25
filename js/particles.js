@@ -21,20 +21,19 @@ export class ParticleSystem {
         vy: Math.sin(a) * spd - (gravity > 0 ? 45 : 0),
         life: life * (0.65 + Math.random() * 0.5),
         maxLife: life,
-        size: size * (0.6 + Math.random() * 0.8),
+        size: Math.max(2, Math.round(size * (0.7 + Math.random() * 0.7))),
         color,
         gravity,
-        shape: Math.random() > 0.45 ? 'circle' : 'square',
       });
     }
   }
 
   ring(x, y, color, maxRadius = 60, life = 0.35, width = 4) {
-    this.rings.push({ x, y, r: 6, maxRadius, life, maxLife: life, color, width });
+    this.rings.push({ x, y, r: 8, maxRadius, life, maxLife: life, color, width });
   }
 
-  text(x, y, str, color = '#fff', size = 15, life = 0.85) {
-    this.texts.push({ x, y, vy: -52, str, color, size, life, maxLife: life });
+  text(x, y, str, color = '#fff', size = 12, life = 0.85) {
+    this.texts.push({ x, y, vy: -48, str, color, size: Math.max(9, Math.min(13, Math.round(size * 0.72))), life, maxLife: life });
   }
 
   update(dt) {
@@ -59,7 +58,7 @@ export class ParticleSystem {
         continue;
       }
       const t = 1 - r.life / r.maxLife;
-      r.r = 6 + (r.maxRadius - 6) * (1 - (1 - t) * (1 - t));
+      r.r = 8 + (r.maxRadius - 8) * (1 - (1 - t) * (1 - t));
     }
 
     for (let i = this.texts.length - 1; i >= 0; i--) {
@@ -75,47 +74,48 @@ export class ParticleSystem {
   }
 
   draw(ctx) {
+    // Crisp square pixel particles
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i];
       const a = Math.max(0, p.life / p.maxLife);
       ctx.globalAlpha = a;
       ctx.fillStyle = p.color;
-      const s = p.size * (0.4 + 0.6 * a);
-      if (p.shape === 'circle') {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, s, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2);
+      const s = Math.max(2, Math.round(p.size * (0.45 + 0.55 * a)));
+      ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+    }
+    ctx.globalAlpha = 1;
+
+    // Stepped pixel rings (octagonal blocks)
+    for (let i = 0; i < this.rings.length; i++) {
+      const r = this.rings[i];
+      const a = Math.max(0, r.life / r.maxLife);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = r.color;
+      const steps = 16;
+      const sz = Math.max(3, Math.round(r.width * a) + 1);
+      for (let k = 0; k < steps; k++) {
+        const ang = (k / steps) * Math.PI * 2;
+        const px = Math.round(r.x + Math.cos(ang) * r.r);
+        const py = Math.round(r.y + Math.sin(ang) * r.r);
+        ctx.fillRect(px - Math.floor(sz / 2), py - Math.floor(sz / 2), sz, sz);
       }
     }
     ctx.globalAlpha = 1;
 
-    for (let i = 0; i < this.rings.length; i++) {
-      const r = this.rings[i];
-      const a = Math.max(0, r.life / r.maxLife);
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.strokeStyle = r.color;
-      ctx.lineWidth = r.width * a;
-      ctx.beginPath();
-      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
-
+    // Classic pixel font floating combat numbers
     for (let i = 0; i < this.texts.length; i++) {
       const t = this.texts[i];
       const a = Math.max(0, Math.min(1, (t.life / t.maxLife) * 1.4));
       ctx.save();
       ctx.globalAlpha = a;
-      ctx.font = `800 ${t.size}px "Barlow Condensed", system-ui, sans-serif`;
+      ctx.font = `${t.size}px "Press Start 2P", monospace`;
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
-      ctx.strokeText(t.str, t.x, t.y);
+      const tx = Math.round(t.x);
+      const ty = Math.round(t.y);
+      ctx.fillStyle = '#0e0c0a';
+      ctx.fillText(t.str, tx + 2, ty + 2);
       ctx.fillStyle = t.color;
-      ctx.fillText(t.str, t.x, t.y);
+      ctx.fillText(t.str, tx, ty);
       ctx.restore();
     }
   }

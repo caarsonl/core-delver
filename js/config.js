@@ -187,7 +187,7 @@ export const WEAPONS = [
   },
   {
     id: 'blade',
-    name: 'CRYSBLADE',
+    name: 'BLADE',
     icon: '⚔',
     type: 'wave',
     damage: 34,

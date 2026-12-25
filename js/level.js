@@ -142,7 +142,7 @@ export function buildWorld() {
   carve(39, 10, 44, 21);
   platform(39, 44, 10, T.WOOD_PLAT);
   platform(39, 44, 15, T.WOOD_PLAT);
-  ladder(42, 10, 23);
+  ladder(42, 10, 24);
   addProp('lantern', 40, 12);
   addProp('lantern', 43, 17);
   addGoldTrail([[40, 13], [43, 14], [40, 18], [43, 19]]);

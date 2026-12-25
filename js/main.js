@@ -184,6 +184,9 @@ class CoreDelverGame {
       animTimer: 0,
       scaleX: 1,
       scaleY: 1,
+      tilt: 0,
+      bobY: 0,
+      dustTimer: 0,
       stepTimer: 0,
       victoryTimer: 0,
     };
@@ -882,7 +885,7 @@ class CoreDelverGame {
 
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
-      this.afterimages.push({ x: p.x, y: p.y + p.h / 2, row: p.animRow, frame: p.animFrame, flip: p.facing < 0, alpha: 0.7 });
+      this.afterimages.push({ x: p.x, y: p.y + p.h / 2, row: p.animRow, frame: p.animFrame, flip: p.facing < 0, alpha: 0.7, tilt: p.tilt || 0 });
     } else if (p.onLadder) {
       const climbDir = (this.input.down ? 1 : 0) - (this.input.up ? 1 : 0);
       p.vy = climbDir * PHYSICS.climbSpeed;
@@ -973,12 +976,17 @@ class CoreDelverGame {
       this.particles.burst(p.x, p.y + p.h / 2, 5, '#c9baa2', 70, 0.22, 3, 220);
     }
 
-    // Footsteps
+    // Footsteps & sprint dust puffs
     if (p.grounded && Math.abs(p.vx) > 65) {
       p.stepTimer -= dt;
       if (p.stepTimer <= 0) {
-        p.stepTimer = 0.27;
+        p.stepTimer = 0.24;
         sfx.step();
+      }
+      p.dustTimer = (p.dustTimer || 0) - dt;
+      if (p.dustTimer <= 0 && Math.abs(p.vx) > 150) {
+        p.dustTimer = 0.14;
+        this.particles.burst(p.x - p.facing * 8, p.y + p.h / 2 - 2, 1, '#c9b89c', 38, 0.28, 3, -20);
       }
     }
 
@@ -998,40 +1006,58 @@ class CoreDelverGame {
       this.performAttack();
     }
 
-    // Choose Player Sprite Animation Row!
+    // Smooth secondary motion: lean/tilt + breathing/stride bob
+    const speedRatio = Math.max(-1, Math.min(1, p.vx / Math.max(1, maxRun)));
+    let targetTilt = 0;
+    let targetBob = 0;
+
+    // Choose Player Sprite Animation Row (smoother cycle rates + crisp secondary motion!)
     if (p.victoryTimer > 0) {
       p.victoryTimer -= dt;
       p.animRow = 'victory';
-      p.animFrame = 1; // Holding glowing golden Core Shard!
+      p.animFrame = 1;
+      targetBob = -Math.abs(Math.sin(this.time * 7)) * 4;
     } else if (p.hitFlash > 0) {
       p.animRow = 'hurt';
       p.animFrame = p.invuln > 0.6 ? 2 : 0;
+      targetTilt = -p.facing * 0.14;
     } else if (p.attackSwingTimer > 0) {
       p.animRow = 'attack';
       if (p.equippedWeapon === 'drill') {
-        p.animFrame = 1 + (Math.floor(this.time * 18) % 2); // Drill spin frames [1, 2]
+        p.animFrame = 1 + (Math.floor(this.time * 22) % 2);
+        targetTilt = p.facing * 0.08;
+        targetBob = (Math.floor(this.time * 36) % 2) * 1.2;
       } else {
         const prog = 1 - p.attackSwingTimer / p.attackSwingDur;
-        p.animFrame = prog < 0.45 ? 3 : 4; // Pickaxe/weapon strike frames [3, 4]
+        p.animFrame = prog < 0.25 ? 0 : prog < 0.55 ? 3 : 4;
+        targetTilt = p.facing * (prog < 0.25 ? -0.1 : 0.12);
       }
     } else if (p.onLadder) {
       p.animRow = 'climb';
       if (Math.abs(p.vy) > 10 || Math.abs(p.vx) > 10) {
-        p.animTimer += dt * 10;
+        p.animTimer += dt * 13;
         p.animFrame = p.animTimer % 5;
+        targetBob = Math.sin(this.time * 14) * 1.5;
       }
     } else if (!p.grounded) {
       p.animRow = 'jump';
-      p.animFrame = p.vy < -100 ? 1 : p.vy < 100 ? 2 : 3;
-    } else if (Math.abs(p.vx) > 20) {
+      p.animFrame = p.vy < -110 ? 1 : p.vy < 110 ? 2 : 3;
+      targetTilt = speedRatio * 0.11 + (p.vy < 0 ? -p.facing * 0.04 : p.facing * 0.04);
+    } else if (Math.abs(p.vx) > 18) {
       p.animRow = 'run';
-      p.animTimer += dt * (8 + (Math.abs(p.vx) / maxRun) * 6);
+      p.animTimer += dt * (10 + Math.abs(speedRatio) * 6.5);
       p.animFrame = p.animTimer % 6;
+      targetTilt = speedRatio * 0.11;
+      targetBob = -Math.abs(Math.sin(p.animTimer * (Math.PI / 3))) * 3.5;
     } else {
       p.animRow = 'idle';
-      p.animTimer += dt * 2.2;
+      p.animTimer += dt * 2.8;
       p.animFrame = p.animTimer % 3;
+      targetBob = Math.sin(this.time * 3.4) * 1.3;
     }
+
+    p.tilt = (p.tilt || 0) + (targetTilt - (p.tilt || 0)) * Math.min(1, dt * 16);
+    p.bobY = (p.bobY || 0) + (targetBob - (p.bobY || 0)) * Math.min(1, dt * 18);
   }
 
   resolveCollisionsX(ent) {
