@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1e212a" />
+  <meta name="description" content="Core Delver — A handcrafted 2D action platformer taking you from the sunlit surface camp down through crystal grottos and volcanic caverns to the molten core of the Earth." />
+  <title>Core Delver — Journey to the Core</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="Core Delver Game Canvas"></canvas>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud" class="hud hidden" aria-live="polite">
+      <div class="hud-top">
+        <!-- Left: Vitals & Stamina/Energy -->
+        <div class="hud-card hud-vitals">
+          <div class="bar-row">
+            <span class="bar-icon heart-icon" aria-hidden="true">❤</span>
+            <div class="meter hp-meter">
+              <div id="hud-hp-fill" class="meter-fill hp-fill" style="width:100%"></div>
+              <span id="hud-hp-text" class="meter-text">100/100</span>
+            </div>
+          </div>
+          <div class="bar-row">
+            <span class="bar-icon energy-icon" aria-hidden="true">⚡</span>
+            <div class="meter energy-meter">
+              <div id="hud-en-fill" class="meter-fill energy-fill" style="width:100%"></div>
+              <span id="hud-en-text" class="meter-text">ENERGY</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Depth & Biome -->
+        <div class="hud-card hud-depth">
+          <div class="depth-value"><span id="hud-depth-num">0</span><small>m</small></div>
+          <div id="hud-biome-name" class="biome-label">SURFACE CAMP</div>
+        </div>
+
+        <!-- Right: Resources & Utility Buttons -->
+        <div class="hud-right-group">
+          <div class="hud-card hud-resources">
+            <div class="res-item" title="Gold Nuggets">
+              <span class="res-dot gold-dot"></span>
+              <span id="hud-gold">0</span>
+            </div>
+            <div class="res-item" title="Gems Collected">
+              <span class="res-dot gem-dot"></span>
+              <span id="hud-gems">0</span>
+            </div>
+            <div class="res-item" title="Ancient Relics">
+              <span class="res-dot relic-dot"></span>
+              <span id="hud-relics">0/8</span>
+            </div>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+            <button id="btn-pause" class="icon-btn" type="button" title="Pause & Save" aria-label="Pause and Save">⏸</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Weapon Quick Bar -->
+      <div id="weapon-bar" class="weapon-bar" role="toolbar" aria-label="Weapons"></div>
+
+      <!-- Boss Health Bar -->
+      <div id="boss-hud" class="boss-hud hidden">
+        <div class="boss-name-row">
+          <span id="boss-name">CORE GOLEM</span>
+          <span id="boss-phase">PHASE I</span>
+        </div>
+        <div class="boss-bar-track">
+          <div id="boss-hp-fill" class="boss-bar-fill" style="width:100%"></div>
+        </div>
+      </div>
+
+      <!-- Contextual Interaction Prompt -->
+      <button id="context-prompt" class="context-prompt hidden" type="button"></button>
+
+      <!-- Biome Banner -->
+      <div id="biome-banner" class="biome-banner hidden">
+        <span class="banner-depth" id="banner-depth"></span>
+        <h2 id="banner-title"></h2>
+        <p id="banner-sub"></p>
+      </div>
+    </div>
+
+    <!-- TOAST NOTIFICATIONS -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- TOUCH CONTROLS (Mobile / iPad / Toggleable) -->
+    <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
+      <div class="touch-left">
+        <button id="t-up" class="t-btn t-ladder" type="button" data-action="up" aria-label="Climb Up">▲</button>
+        <div class="t-horiz-row">
+          <button id="t-left" class="t-btn t-dir" type="button" data-action="left" aria-label="Move Left">◀</button>
+          <button id="t-right" class="t-btn t-dir" type="button" data-action="right" aria-label="Move Right">▶</button>
+        </div>
+        <button id="t-down" class="t-btn t-ladder" type="button" data-action="down" aria-label="Climb Down">▼</button>
+      </div>
+
+      <div class="touch-right">
+        <button id="t-dash" class="t-btn t-act t-dash" type="button" data-action="dash" aria-label="Dash">
+          <span>DASH</span>
+        </button>
+        <button id="t-attack" class="t-btn t-act t-attack" type="button" data-action="attack" aria-label="Attack">
+          <span id="t-attack-icon">⛏</span>
+          <small>ATK</small>
+        </button>
+        <button id="t-jump" class="t-btn t-act t-jump" type="button" data-action="jump" aria-label="Jump">
+          <span>JUMP</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- MAIN MENU OVERLAY -->
+    <div id="menu-screen" class="overlay menu-overlay">
+      <div class="menu-panel">
+        <div class="menu-hero">
+          <div class="hero-badge">
+            <img src="assets/sprites/player_portrait.png" alt="Core Delver Explorer" class="hero-portrait" />
+          </div>
+          <div class="hero-titles">
+            <p class="eyebrow">EXPEDITION TO 3,000m</p>
+            <h1 class="game-title">CORE DELVER</h1>
+            <p class="subtitle">Dig deep, collect relics, forge stronger weapons, and confront the Molten Core.</p>
+          </div>
+        </div>
+
+        <div class="menu-buttons">
+          <button id="btn-continue" class="btn btn-primary hidden" type="button">
+            <span>CONTINUE</span>
+            <small id="continue-meta"></small>
+          </button>
+          <button id="btn-new-game" class="btn btn-primary" type="button">
+            <span>NEW EXPEDITION</span>
+          </button>
+          <button id="btn-load-saves" class="btn btn-secondary" type="button">
+            <span>LOAD / SAVE SLOTS</span>
+          </button>
+          <button id="btn-controls" class="btn btn-ghost" type="button">
+            <span>CONTROLS &amp; GUIDE</span>
+          </button>
+        </div>
+
+        <div class="menu-footer-row">
+          <label class="toggle-chip">
+            <input type="checkbox" id="chk-touch-menu" />
+            <span>Touch Controls</span>
+          </label>
+          <span class="version-tag">v1.0 • Desktop / iPad / Phone</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>EXPEDITION PAUSED</h2>
+          <button id="btn-pause-close" class="icon-btn" type="button" aria-label="Resume">✕</button>
+        </div>
+        <div id="pause-stats" class="stat-grid"></div>
+        <div class="relic-showcase">
+          <div class="section-label">RELICS DISCOVERED</div>
+          <div id="pause-relics" class="relic-dots-grid"></div>
+        </div>
+        <div class="modal-buttons pause-btn-grid">
+          <button id="btn-resume" class="btn btn-primary btn-span-2" type="button">RESUME</button>
+          <button id="btn-quick-save" class="btn btn-secondary btn-sm" type="button">SAVE NOW</button>
+          <button id="btn-open-saves-pause" class="btn btn-secondary btn-sm" type="button">SAVE SLOTS</button>
+          <button id="btn-toggle-touch-pause" class="btn btn-ghost btn-sm" type="button">TOGGLE TOUCH PAD</button>
+          <button id="btn-return-surface" class="btn btn-ghost btn-sm" type="button">CHECKPOINT</button>
+          <button id="btn-quit-menu" class="btn btn-danger btn-span-2 btn-sm" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SAVE SLOTS MODAL -->
+    <div id="saves-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h2 id="saves-title">SAVE SLOTS</h2>
+          <button id="btn-saves-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="slots-list" class="slots-list"></div>
+        <div class="saves-utility">
+          <button id="btn-export-save" class="btn btn-ghost btn-sm" type="button">EXPORT JSON</button>
+          <button id="btn-import-save" class="btn btn-ghost btn-sm" type="button">IMPORT JSON</button>
+          <input id="import-file-input" type="file" accept="application/json" class="hidden" />
+        </div>
+      </div>
+    </div>
+
+    <!-- UPGRADE ANVIL MODAL -->
+    <div id="anvil-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <div>
+            <h2>FIELD UPGRADE ANVIL</h2>
+            <p class="modal-sub">Forge your gear with collected Gold Nuggets</p>
+          </div>
+          <div class="anvil-gold-pill">
+            <span class="res-dot gold-dot"></span>
+            <span id="anvil-gold">0</span>
+          </div>
+        </div>
+        <div id="upgrade-list" class="upgrade-grid"></div>
+        <div class="modal-buttons single-row">
+          <button id="btn-anvil-close" class="btn btn-primary" type="button">BACK TO MINE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS & GUIDE MODAL -->
+    <div id="controls-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h2>CONTROLS &amp; FIELD GUIDE</h2>
+          <button id="btn-controls-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="guide-grid">
+          <div class="guide-col">
+            <h3>KEYBOARD</h3>
+            <ul class="key-list">
+              <li><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> <span>Run</span></li>
+              <li><kbd>W</kbd> <kbd>Space</kbd> <kbd>↑</kbd> <span>Jump / Double Jump*</span></li>
+              <li><kbd>S</kbd> / <kbd>↓</kbd> <span>Climb Down / Drop</span></li>
+              <li><kbd>J</kbd> <kbd>Z</kbd> / Click <span>Attack / Mine</span></li>
+              <li><kbd>K</kbd> <kbd>X</kbd> <kbd>Shift</kbd> <span>Dash (i-frames)</span></li>
+              <li><kbd>1</kbd>–<kbd>5</kbd> / <kbd>Q</kbd> <kbd>E</kbd> <span>Switch Weapon</span></li>
+              <li><kbd>F</kbd> / <kbd>Enter</kbd> <span>Open / Anvil</span></li>
+              <li><kbd>P</kbd> / <kbd>Esc</kbd> <span>Pause &amp; Save</span></li>
+            </ul>
+          </div>
+          <div class="guide-col">
+            <h3>PHONE &amp; iPAD</h3>
+            <ul class="guide-tips">
+              <li>Touch buttons appear automatically on touch screens (toggle anytime in Menu/Pause).</li>
+              <li>Tap any weapon slot at the bottom center to swap weapons instantly.</li>
+              <li>Walk into chests, lanterns, and relics to collect or activate them automatically.</li>
+              <li>Landscape orientation gives the widest cavern view; Portrait also works smoothly!</li>
+            </ul>
+            <h3>STRATA</h3>
+            <p class="strata-note">Surface Camp (0m) → Upper Caverns (350m) → Crystal Grotto (950m) → Volcanic Mantle (1650m) → The Molten Core (2450m+)</p>
+          </div>
+        </div>
+        <div class="modal-buttons single-row">
+          <button id="btn-controls-ok" class="btn btn-primary" type="button">GOT IT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / DEFEAT -->
+    <div id="gameover-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card">
+        <h2 class="gameover-title">LIGHTS OUT</h2>
+        <p id="gameover-desc" class="modal-sub">Your headlamp flickered out in the depths.</p>
+        <div id="gameover-stats" class="stat-grid"></div>
+        <div class="modal-buttons">
+          <button id="btn-respawn" class="btn btn-primary" type="button">RETRY FROM CHECKPOINT</button>
+          <button id="btn-gameover-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VICTORY -->
+    <div id="victory-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card victory-card">
+        <img src="assets/sprites/player_portrait.png" alt="Victorious Delver" class="victory-portrait" />
+        <p class="eyebrow">EARTH CORE SHARD RECOVERED</p>
+        <h2 class="victory-title">CORE CONQUERED!</h2>
+        <p class="modal-sub">You braved every stratum from the sunlit surface to the heart of the planet.</p>
+        <div id="victory-stats" class="stat-grid"></div>
+        <div class="modal-buttons">
+          <button id="btn-keep-exploring" class="btn btn-primary" type="button">KEEP EXPLORING</button>
+          <button id="btn-victory-menu" class="btn btn-secondary" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
