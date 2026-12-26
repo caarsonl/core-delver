@@ -941,3 +941,79 @@ kbd {
   body.touch-active .context-prompt { bottom: calc(222px + var(--safe-bottom)); }
   .menu-hero { flex-direction: column; text-align: center; }
 }
+
+/* ==================== SPECIAL EVENTS & PEACEFUL BADGE ==================== */
+.event-hud {
+  position: fixed;
+  top: calc(74px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(20, 22, 32, 0.94);
+  border: 2px solid var(--accent-amber);
+  box-shadow: var(--pixel-shadow);
+  z-index: 14;
+  min-width: 158px;
+}
+.event-icon {
+  font-size: 16px;
+  line-height: 1;
+}
+.event-meta {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.event-name {
+  font-family: var(--font-display);
+  font-size: 7.5px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.event-bar-track {
+  height: 6px;
+  background: #0d0e14;
+  border: 1px solid #494d63;
+}
+.event-bar-fill {
+  height: 100%;
+  background: var(--accent-amber);
+  transition: width 0.12s linear;
+}
+
+.buff-hud {
+  position: fixed;
+  top: calc(124px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  padding: 5px 9px;
+  background: rgba(34, 52, 24, 0.92);
+  border: 2px solid #73e08f;
+  color: #a8ffbc;
+  font-family: var(--font-display);
+  font-size: 7px;
+  box-shadow: var(--pixel-shadow);
+  z-index: 14;
+}
+
+.toggle-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.victory-badge {
+  display: inline-block;
+  margin: 4px auto 2px;
+  padding: 6px 12px;
+  background: #233b2c;
+  border: 2px solid #73e08f;
+  color: #a8ffbc;
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  box-shadow: 0 0 0 2px #0a0b0f;
+}
+

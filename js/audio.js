@@ -225,6 +225,32 @@ class SoundEngine {
     this.playNoise(0.11, 0.08, 1200);
     this.playTone(280, 0.15, 'triangle', 0.09, 220);
   }
+
+  eventAlert() {
+    this.playTone(587, 0.11, 'triangle', 0.1, 0, 0);
+    this.playTone(880, 0.18, 'triangle', 0.11, 0, 0.09);
+  }
+
+  rumble() {
+    this.playNoise(0.45, 0.16, 150);
+    this.playTone(68, 0.42, 'sawtooth', 0.12, -25);
+  }
+
+  supplyOpen() {
+    [523, 659, 784, 988, 1046].forEach((f, i) => {
+      this.playTone(f, 0.16, 'triangle', 0.1, 0, i * 0.06);
+    });
+  }
+
+  bloomChime() {
+    [659, 784, 1046, 1318].forEach((f, i) => {
+      this.playTone(f, 0.25, 'sine', 0.08, 0, i * 0.08);
+    });
+  }
+
+  dodge() {
+    this.playTone(760, 0.07, 'sine', 0.07, 220);
+  }
 }
 
 export const sfx = new SoundEngine();

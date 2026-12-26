@@ -2,17 +2,18 @@ import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, ENEMY_STATS,
-} from './config.js?v=5';
-import { sfx } from './audio.js?v=5';
-import { loadSprites } from './sprites.js?v=5';
+} from './config.js?v=6';
+import { sfx } from './audio.js?v=6';
+import { loadSprites } from './sprites.js?v=6';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=5';
-import { ParticleSystem } from './particles.js?v=5';
-import { buildWorld } from './level.js?v=5';
-import { InputManager } from './input.js?v=5';
-import { GameRenderer } from './renderer.js?v=5';
+} from './storage.js?v=6';
+import { ParticleSystem } from './particles.js?v=6';
+import { buildWorld } from './level.js?v=6';
+import { InputManager } from './input.js?v=6';
+import { GameRenderer } from './renderer.js?v=6';
+import { EventManager } from './events.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 
@@ -23,9 +24,12 @@ class CoreDelverGame {
     this.input = new InputManager();
     this.renderer = new GameRenderer();
     this.particles = new ParticleSystem();
+    this.events = new EventManager();
+    this.sfx = sfx;
 
     this.prefs = loadPrefs();
     sfx.muted = !!this.prefs.muted;
+    this.peacefulMode = !!this.prefs.peacefulMode;
 
     this.mode = 'menu'; // menu | playing | paused | anvil | saves | controls | gameover | victory
     this.prevModalMode = 'menu';
@@ -56,6 +60,7 @@ class CoreDelverGame {
     this.snapCameraTo(this.world.spawnX, this.world.spawnY - 40);
     this.updateMenuButtons();
     this.syncTouchUI();
+    this.syncPeacefulUI();
     this.syncMuteIcon();
 
     loadSprites()
@@ -75,12 +80,13 @@ class CoreDelverGame {
   resetRuntimeState(saveData) {
     this.world = buildWorld();
     this.particles.clear();
+    this.events.clear();
     this.projectiles = [];
     this.shockwaves = [];
     this.drops = [];
     this.afterimages = [];
     this.bossBeam = null;
-    this.coreShard = null;
+    this.coreShard = { x: this.world.coreShardSpot.x, y: this.world.coreShardSpot.y, collected: false };
     this.activeAnvil = null;
 
     // Apply saved broken tiles
@@ -190,9 +196,10 @@ class CoreDelverGame {
       dustTimer: 0,
       stepTimer: 0,
       victoryTimer: 0,
+      overdriveTimer: 0,
     };
 
-    if (this.bossDefeated) {
+    if (this.bossDefeated && saveData.coreCollected) {
       this.coreShard = { x: this.world.coreShardSpot.x, y: this.world.coreShardSpot.y, collected: true };
     }
 
@@ -259,6 +266,7 @@ class CoreDelverGame {
       enemiesDefeated: this.enemiesDefeated,
       deaths: this.deaths,
       bossDefeated: this.bossDefeated,
+      coreCollected: !!(this.coreShard && this.coreShard.collected),
       unlockedWeapons: [...this.unlockedWeapons],
       equippedWeapon: this.player.equippedWeapon,
       upgrades: { ...this.upgrades },
@@ -314,6 +322,12 @@ class CoreDelverGame {
       savePrefs(this.prefs);
       this.syncTouchUI();
     });
+    $('chk-peaceful-menu').addEventListener('change', (e) => {
+      this.peacefulMode = e.target.checked;
+      this.prefs.peacefulMode = this.peacefulMode;
+      savePrefs(this.prefs);
+      this.syncPeacefulUI();
+    });
 
     // HUD buttons
     $('btn-mute').addEventListener('click', () => {
@@ -346,6 +360,13 @@ class CoreDelverGame {
       savePrefs(this.prefs);
       this.syncTouchUI();
       this.toast(this.touchEnabled ? 'Touch controls ON' : 'Touch controls OFF');
+    });
+    $('btn-toggle-peaceful-pause').addEventListener('click', () => {
+      this.peacefulMode = !this.peacefulMode;
+      this.prefs.peacefulMode = this.peacefulMode;
+      savePrefs(this.prefs);
+      this.syncPeacefulUI();
+      this.toast(this.peacefulMode ? '🕊 Peaceful Mode ON (no enemy damage)' : 'Standard Mode ON');
     });
     $('btn-return-surface').addEventListener('click', () => {
       this.respawnAtCheckpoint();
@@ -451,6 +472,13 @@ class CoreDelverGame {
     const active = this.touchEnabled && this.mode === 'playing';
     $('touch-controls').classList.toggle('hidden', !active);
     document.body.classList.toggle('touch-active', active);
+  }
+
+  syncPeacefulUI() {
+    const chk = $('chk-peaceful-menu');
+    if (chk) chk.checked = !!this.peacefulMode;
+    const btn = $('btn-toggle-peaceful-pause');
+    if (btn) btn.textContent = `PEACEFUL: ${this.peacefulMode ? 'ON' : 'OFF'}`;
   }
 
   syncMuteIcon() {
@@ -692,6 +720,17 @@ class CoreDelverGame {
     b.style.animation = '';
   }
 
+  showEventBanner(def) {
+    const b = $('biome-banner');
+    $('banner-depth').textContent = `★ SPECIAL EVENT`;
+    $('banner-title').textContent = `${def.icon} ${def.title}`;
+    $('banner-sub').textContent = def.subtitle;
+    b.classList.remove('hidden');
+    b.style.animation = 'none';
+    void b.offsetWidth;
+    b.style.animation = '';
+  }
+
   // ==================== RESPONSIVE VIEWPORT ====================
   resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -787,14 +826,16 @@ class CoreDelverGame {
     this.particles.update(dt);
     this.updateCamera(dt);
 
-    // Biome tracking & ambience
+    // Biome tracking, special events & ambience
     const depthM = yToDepthMeters(this.player.y);
     if (depthM > this.bestDepth) this.bestDepth = depthM;
     const biome = getBiomeAtDepth(depthM);
     if (biome.id !== this.currentBiomeId) {
       this.currentBiomeId = biome.id;
       this.showBiomeBanner(biome);
+      this.events.onBiomeEntered(biome.id, this);
     }
+    this.events.update(dt, this, biome.id);
     sfx.updateAmbient(biome.id, biome.ambientFreq, true);
 
     this.updateHUD(depthM, biome);
@@ -850,6 +891,7 @@ class CoreDelverGame {
     p.hitFlash = Math.max(0, p.hitFlash - dt);
     p.attackSwingTimer = Math.max(0, p.attackSwingTimer - dt);
     p.dropThroughTimer = Math.max(0, p.dropThroughTimer - dt);
+    p.overdriveTimer = Math.max(0, (p.overdriveTimer || 0) - dt);
 
     // Smooth energy regen (faster with battery upgrade!)
     const regenRate = 24 + (this.upgrades.energy || 0) * 7;
@@ -878,7 +920,9 @@ class CoreDelverGame {
     document.querySelectorAll('.t-ladder').forEach((el) => el.classList.toggle('near-ladder', p.nearLadder));
 
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
-    const speedBonus = 1 + (this.upgrades.boots || 0) * 0.08;
+    const overdriveBoost = (p.overdriveTimer || 0) > 0 ? 1.28 : 1.0;
+    const pulseBoost = this.events?.active?.id === 'core_pulse' ? 1.15 : 1.0;
+    const speedBonus = (1 + (this.upgrades.boots || 0) * 0.08) * overdriveBoost * pulseBoost;
     const maxRun = PHYSICS.runSpeed * speedBonus;
 
     p.ladderBoostTimer = Math.max(0, (p.ladderBoostTimer || 0) - dt);
@@ -933,7 +977,7 @@ class CoreDelverGame {
         p.energy -= PHYSICS.dashCost;
         p.dashTimer = PHYSICS.dashDur;
         p.dashCd = PHYSICS.dashCooldown;
-        p.invuln = Math.max(p.invuln, PHYSICS.dashDur + 0.06);
+        p.invuln = Math.max(p.invuln, PHYSICS.dashDur + 0.16);
         p.onLadder = false;
         p.ladderBoostTimer = 0;
         p.ladderRegrabCd = 0.26;
@@ -1393,7 +1437,7 @@ class CoreDelverGame {
 
   damagePlayer(amount, kx, ky) {
     const p = this.player;
-    if (p.invuln > 0) return;
+    if (p.invuln > 0 || (p.overdriveTimer || 0) > 0) return;
     p.hp = Math.max(0, p.hp - amount);
     p.invuln = 0.95;
     p.hitFlash = 0.26;
@@ -1594,11 +1638,21 @@ class CoreDelverGame {
         }
       }
 
-      // Player contact damage
+      // Player contact damage (skipped in Peaceful Mode!) + thrilling close-dodge bonus!
       const ey = en.fly ? en.y : en.y - en.h / 2;
       if (Math.abs(p.x - en.x) < (p.w + en.w) * 0.36 && Math.abs(p.y - ey) < (p.h + en.h) * 0.38) {
-        this.damagePlayer(en.damage, p.x >= en.x ? 300 : -300, -340);
+        if (!this.peacefulMode) {
+          if (p.dashTimer > 0 && (en.dodgeBonusCd || 0) <= 0) {
+            en.dodgeBonusCd = 1.6;
+            this.gold += 5;
+            sfx.dodge();
+            this.particles.text(p.x, p.y - 30, 'DODGE +5g', '#73e08f', 14, 0.75);
+          } else if (p.dashTimer <= 0) {
+            this.damagePlayer(en.damage, p.x >= en.x ? 300 : -300, -340);
+          }
+        }
       }
+      if (en.dodgeBonusCd > 0) en.dodgeBonusCd -= dt;
     }
 
     // Boss HUD bar update
@@ -1666,7 +1720,7 @@ class CoreDelverGame {
         const p = this.player;
         const x0 = this.bossBeam.dir > 0 ? this.bossBeam.x : this.bossBeam.x - this.bossBeam.len;
         const x1 = x0 + this.bossBeam.len;
-        if (p.x >= x0 && p.x <= x1 && Math.abs(p.y - this.bossBeam.y) < 34) {
+        if (!this.peacefulMode && p.x >= x0 && p.x <= x1 && Math.abs(p.y - this.bossBeam.y) < 34) {
           this.damagePlayer(22, this.bossBeam.dir * 320, -260);
         }
       }
@@ -1746,7 +1800,7 @@ class CoreDelverGame {
         if (remove) this.projectiles.splice(i, 1);
       } else {
         const p = this.player;
-        if (Math.hypot(pr.x - p.x, pr.y - p.y) < pr.r + 16) {
+        if (!this.peacefulMode && Math.hypot(pr.x - p.x, pr.y - p.y) < pr.r + 16) {
           this.damagePlayer(pr.dmg, Math.sign(pr.vx) * 260, -240);
           this.projectiles.splice(i, 1);
         }
@@ -1790,7 +1844,7 @@ class CoreDelverGame {
         this.shockwaves.splice(i, 1);
         continue;
       }
-      if (Math.abs(p.x - sw.x) < 22 && p.y + p.h / 2 > sw.y - sw.h + 8 && p.y - p.h / 2 < sw.y) {
+      if (!this.peacefulMode && Math.abs(p.x - sw.x) < 22 && p.y + p.h / 2 > sw.y - sw.h + 8 && p.y - p.h / 2 < sw.y) {
         this.damagePlayer(sw.dmg, Math.sign(sw.vx) * 260, -340);
       }
     }
@@ -1924,21 +1978,30 @@ class CoreDelverGame {
       }
     }
 
-    // Earth Core Shard Victory!
+    // Earth Core Shard Victory! (Always reachable — 0 kills supported!)
     if (this.coreShard && !this.coreShard.collected) {
-      if (Math.hypot(p.x - this.coreShard.x, p.y - this.coreShard.y) < 48) {
+      if (Math.hypot(p.x - this.coreShard.x, p.y - this.coreShard.y) < 52) {
         this.coreShard.collected = true;
         this.player.victoryTimer = 2.5;
         sfx.fanfare();
         this.particles.burst(this.coreShard.x, this.coreShard.y, 48, '#ffe675', 340, 1.0, 6, 200);
         this.autoSave();
         setTimeout(() => {
+          const badge = $('victory-badge');
+          if (badge) {
+            if (this.enemiesDefeated === 0) {
+              badge.textContent = '🕊 PEACEFUL DELVER • 0 KILLS';
+              badge.classList.remove('hidden');
+            } else {
+              badge.classList.add('hidden');
+            }
+          }
           $('victory-stats').innerHTML = this.buildStatBoxes([
             ['Time', formatTime(this.playTimeSec)],
             ['Gold', this.gold],
             ['Gems', this.gems],
             ['Relics', `${this.relics.length}/8`],
-            ['Weapons', `${this.unlockedWeapons.length}/5`],
+            ['Kills', this.enemiesDefeated],
             ['Deaths', this.deaths],
           ]);
           this.setMode('victory');
@@ -2003,6 +2066,30 @@ class CoreDelverGame {
     $('hud-gold').textContent = this.gold;
     $('hud-gems').textContent = this.gems;
     $('hud-relics').textContent = `${this.relics.length}/8`;
+
+    const evHud = $('event-hud');
+    if (evHud && this.events?.active) {
+      const ev = this.events.active;
+      evHud.classList.remove('hidden');
+      evHud.style.borderColor = ev.color;
+      $('event-icon').textContent = ev.icon;
+      $('event-name').textContent = ev.title;
+      $('event-bar-fill').style.background = ev.color;
+      $('event-bar-fill').style.width = `${Math.max(0, (ev.timer / ev.duration) * 100)}%`;
+    } else if (evHud) {
+      evHud.classList.add('hidden');
+    }
+
+    const buffHud = $('buff-hud');
+    if (buffHud) {
+      const od = p.overdriveTimer || 0;
+      if (od > 0) {
+        buffHud.classList.remove('hidden');
+        buffHud.textContent = `⚡ OVERDRIVE ${od.toFixed(1)}s`;
+      } else {
+        buffHud.classList.add('hidden');
+      }
+    }
   }
 }
 

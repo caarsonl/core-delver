@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=6" />
 </head>
 <body>
   <div id="game-shell">
@@ -95,6 +95,18 @@
         <h2 id="banner-title"></h2>
         <p id="banner-sub"></p>
       </div>
+
+      <!-- Active Special Event Pill -->
+      <div id="event-hud" class="event-hud hidden">
+        <span id="event-icon" class="event-icon">★</span>
+        <div class="event-meta">
+          <div id="event-name" class="event-name">GOLD RUSH!</div>
+          <div class="event-bar-track"><div id="event-bar-fill" class="event-bar-fill" style="width:100%"></div></div>
+        </div>
+      </div>
+
+      <!-- Overdrive Buff Pill -->
+      <div id="buff-hud" class="buff-hud hidden">⚡ OVERDRIVE</div>
     </div>
 
     <!-- TOAST NOTIFICATIONS -->
@@ -156,11 +168,17 @@
         </div>
 
         <div class="menu-footer-row">
-          <label class="toggle-chip">
-            <input type="checkbox" id="chk-touch-menu" />
-            <span>Touch Controls</span>
-          </label>
-          <span class="version-tag">v1.0 • Desktop / iPad / Phone</span>
+          <div class="toggle-group">
+            <label class="toggle-chip">
+              <input type="checkbox" id="chk-touch-menu" />
+              <span>Touch Pad</span>
+            </label>
+            <label class="toggle-chip">
+              <input type="checkbox" id="chk-peaceful-menu" />
+              <span>Peaceful</span>
+            </label>
+          </div>
+          <span class="version-tag">v1.2 • Desktop / iPad / Phone</span>
         </div>
       </div>
     </div>
@@ -182,7 +200,8 @@
           <button id="btn-quick-save" class="btn btn-secondary btn-sm" type="button">SAVE NOW</button>
           <button id="btn-open-saves-pause" class="btn btn-secondary btn-sm" type="button">SAVE SLOTS</button>
           <button id="btn-toggle-touch-pause" class="btn btn-ghost btn-sm" type="button">TOGGLE TOUCH PAD</button>
-          <button id="btn-return-surface" class="btn btn-ghost btn-sm" type="button">CHECKPOINT</button>
+          <button id="btn-toggle-peaceful-pause" class="btn btn-ghost btn-sm" type="button">PEACEFUL: OFF</button>
+          <button id="btn-return-surface" class="btn btn-ghost btn-sm btn-span-2" type="button">RESPAWN AT CHECKPOINT</button>
           <button id="btn-quit-menu" class="btn btn-danger btn-span-2 btn-sm" type="button">MAIN MENU</button>
         </div>
       </div>
@@ -282,6 +301,7 @@
         <img src="assets/sprites/player_portrait.png" alt="Victorious Delver" class="victory-portrait" draggable="false" />
         <p class="eyebrow">EARTH CORE SHARD RECOVERED</p>
         <h2 class="victory-title">CORE CONQUERED!</h2>
+        <div id="victory-badge" class="victory-badge hidden"></div>
         <p class="modal-sub">You braved every stratum from the sunlit surface to the heart of the planet.</p>
         <div id="victory-stats" class="stat-grid"></div>
         <div class="modal-buttons">
@@ -292,6 +312,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=5"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

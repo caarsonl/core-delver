@@ -1,6 +1,6 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, BIOMES, getBiomeAtDepth, yToDepthMeters } from './config.js?v=5';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=5';
-import { buildTileAtlas } from './tileatlas.js?v=5';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, BIOMES, getBiomeAtDepth, yToDepthMeters } from './config.js?v=6';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=6';
+import { buildTileAtlas } from './tileatlas.js?v=6';
 
 export class GameRenderer {
   constructor() {
@@ -99,7 +99,7 @@ export class GameRenderer {
       this.drawItem(ctx, it, time);
     }
 
-    // Earth Core Shard
+    // Earth Core Shard (always reachable on the Core Altar!)
     if (game.coreShard && !game.coreShard.collected) {
       this.drawCoreShard(ctx, game.coreShard, time);
     }
@@ -107,6 +107,11 @@ export class GameRenderer {
     // Dynamic loot drops
     for (const d of game.drops) {
       this.drawDrop(ctx, d, time);
+    }
+
+    // Active Special Events (boulders, supply crates, geysers, fireflies, core pulse rings)
+    if (game.events) {
+      this.drawEvents(ctx, game.events, time);
     }
 
     // Enemies with smooth procedural secondary motion
@@ -136,6 +141,12 @@ export class GameRenderer {
     const blink = pl.invuln > 0 && Math.floor(time * 22) % 2 === 0;
     const lungeX = pl.attackSwingTimer > 0 ? pl.facing * Math.sin((pl.attackSwingTimer / pl.attackSwingDur) * Math.PI) * 5 : 0;
     const isClimbing = pl.animRow === 'climb';
+    if ((pl.overdriveTimer || 0) > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(115, 224, 143, ${0.22 + Math.sin(time * 12) * 0.08})`;
+      this.fillPixelCircle(ctx, Math.round(pl.x), Math.round(pl.y), 34, 4);
+      ctx.restore();
+    }
     if (isClimbing) {
       // Soft upward pixel headlamp beam shining up the mine shaft rungs!
       ctx.save();
@@ -940,5 +951,123 @@ export class GameRenderer {
     ctx.fillStyle = '#fff5c8';
     ctx.fillRect(gx - 8, py, 16, 6);
     ctx.restore();
+  }
+
+  drawEvents(ctx, ev, time) {
+    // 1. Core Pulse expanding rings
+    for (const r of ev.pulseRings) {
+      const a = Math.max(0, r.life / r.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a * 0.65;
+      ctx.fillStyle = '#ffe066';
+      const steps = 28;
+      for (let i = 0; i < steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        ctx.fillRect(Math.round(r.x + Math.cos(ang) * r.r) - 4, Math.round(r.y + Math.sin(ang) * r.r) - 4, 8, 8);
+      }
+      ctx.restore();
+    }
+
+    // 2. Magma/Steam Thermal Geysers
+    for (const g of ev.geysers) {
+      const x = Math.round(g.x);
+      const fy = Math.round(g.floorY);
+      ctx.save();
+      if (g.warn > 0) {
+        const blink = Math.floor(time * 14) % 2 === 0;
+        ctx.fillStyle = blink ? '#ff8828' : '#ffe066';
+        ctx.fillRect(x - 20, fy - 8, 40, 8);
+        ctx.font = '8px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffe066';
+        ctx.fillText('▲', x, fy - 18 - Math.round(Math.sin(time * 10) * 4));
+      } else {
+        const flick = Math.floor(time * 24) % 2;
+        const w = 36 + flick * 6;
+        ctx.fillStyle = 'rgba(255, 130, 32, 0.42)';
+        ctx.fillRect(x - w / 2, fy - g.height, w, g.height);
+        ctx.fillStyle = 'rgba(255, 224, 110, 0.58)';
+        ctx.fillRect(x - 10, fy - g.height + 8, 20, g.height - 8);
+        ctx.fillStyle = '#fff5b8';
+        for (let py = fy - 16; py > fy - g.height; py -= 28) {
+          const shift = ((Math.round(time * 160) + py) % 20) - 10;
+          ctx.fillRect(x + shift - 3, py, 6, 8);
+        }
+      }
+      ctx.restore();
+    }
+
+    // 3. Falling Boulders & Ceiling Warnings
+    for (const b of ev.boulders) {
+      const x = Math.round(b.x);
+      const y = Math.round(b.y);
+      ctx.save();
+      if (b.warnTimer > 0) {
+        ctx.fillStyle = 'rgba(232, 88, 51, 0.22)';
+        ctx.fillRect(x - 14, y, 28, 240);
+        const blink = Math.floor(time * 16) % 2 === 0;
+        ctx.fillStyle = blink ? '#ff6b52' : '#ffe078';
+        ctx.font = '10px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', x, y + 20);
+      } else {
+        ctx.fillStyle = '#2d241f';
+        ctx.fillRect(x - 16, y - 14, 32, 28);
+        ctx.fillStyle = '#7a6352';
+        ctx.fillRect(x - 14, y - 12, 28, 24);
+        ctx.fillStyle = '#a88c74';
+        ctx.fillRect(x - 12, y - 10, 14, 8);
+        ctx.fillStyle = '#f2b244';
+        ctx.fillRect(x + 2, y + 2, 6, 4);
+      }
+      ctx.restore();
+    }
+
+    // 4. Parachuting Supply Drop Crates
+    for (const s of ev.supplyCrates) {
+      const x = Math.round(s.x);
+      const y = Math.round(s.y);
+      ctx.save();
+      // Vertical golden flare beacon
+      ctx.fillStyle = 'rgba(115, 224, 143, 0.16)';
+      ctx.fillRect(x - 6, y - 180, 12, 180);
+      if (!s.landed) {
+        const sway = Math.round(Math.sin(time * 4 + s.bob) * 3);
+        // Pixel parachute canopy
+        ctx.fillStyle = '#fff5df';
+        ctx.fillRect(x - 24 + sway, y - 48, 48, 12);
+        ctx.fillRect(x - 18 + sway, y - 54, 36, 6);
+        ctx.fillStyle = '#e85833';
+        ctx.fillRect(x - 12 + sway, y - 48, 10, 12);
+        ctx.fillRect(x + 6 + sway, y - 48, 10, 12);
+        // Strings
+        ctx.fillStyle = '#d1b894';
+        ctx.fillRect(x - 16 + sway, y - 36, 2, 20);
+        ctx.fillRect(x + 14 + sway, y - 36, 2, 20);
+      }
+      // Crate body
+      ctx.fillStyle = '#18241d';
+      ctx.fillRect(x - 18, y - 18, 36, 36);
+      ctx.fillStyle = '#4f9e66';
+      ctx.fillRect(x - 16, y - 16, 32, 32);
+      ctx.fillStyle = '#ffe078';
+      ctx.fillRect(x - 16, y - 3, 32, 6);
+      ctx.fillRect(x - 3, y - 16, 6, 32);
+      ctx.fillStyle = '#fff';
+      ctx.font = '7px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('DROP', x, y - 24 + Math.round(Math.sin(time * 4) * 2));
+      ctx.restore();
+    }
+
+    // 5. Crystal Bloom Fireflies
+    for (const f of ev.fireflies) {
+      const a = Math.max(0, Math.min(1, f.life / 2)) * (0.6 + Math.sin(time * 6 + f.ph) * 0.35);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = f.color;
+      ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
+      ctx.restore();
+    }
   }
 }
