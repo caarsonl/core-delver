@@ -1,7 +1,7 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=11';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=11';
-import { buildTileAtlas } from './tileatlas.js?v=11';
-import { NPCS } from './data2.js?v=11';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=12';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=12';
+import { buildTileAtlas } from './tileatlas.js?v=12';
+import { NPCS } from './data2.js?v=12';
 
 export class GameRenderer {
   constructor() {

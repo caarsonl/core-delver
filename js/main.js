@@ -2,20 +2,20 @@ import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, DIFFICULTIES,
-} from './config.js?v=11';
-import { sfx } from './audio.js?v=11';
-import { music } from './music.js?v=11';
-import { loadSprites } from './sprites.js?v=11';
+} from './config.js?v=12';
+import { sfx } from './audio.js?v=12';
+import { music } from './music.js?v=12';
+import { loadSprites } from './sprites.js?v=12';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=11';
-import { ParticleSystem } from './particles.js?v=11';
-import { buildWorld } from './level.js?v=11';
-import { InputManager } from './input.js?v=11';
-import { GameRenderer } from './renderer.js?v=11';
-import { EventManager } from './events.js?v=11';
-import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=11';
+} from './storage.js?v=12';
+import { ParticleSystem } from './particles.js?v=12';
+import { buildWorld } from './level.js?v=12';
+import { InputManager } from './input.js?v=12';
+import { GameRenderer } from './renderer.js?v=12';
+import { EventManager } from './events.js?v=12';
+import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 
@@ -71,6 +71,39 @@ class CoreDelverGame {
       sfx.unlock();
       if (sfx.ctx) music.attachAudioContext(sfx.ctx);
     });
+    this.input.gamepad.onConnect = (name) => {
+      sfx.unlock();
+      this.toast(`🎮 ${name} Connected!`);
+      this.syncGamepadUI();
+      this.syncTouchUI();
+    };
+    this.input.gamepad.onDisconnect = (name) => {
+      this.toast(`🎮 ${name || 'Controller'} Disconnected`);
+      this.syncGamepadUI();
+      this.syncTouchUI();
+    };
+    this.input.gamepad.onMenuBack = () => {
+      if (this.mode === 'paused') this.setMode('playing');
+      else if (this.mode === 'anvil') { this.autoSave(); this.setMode('playing'); }
+      else if (this.mode === 'warp') this.setMode('playing');
+      else if (this.mode === 'dialog') $('btn-dialog-ok')?.click();
+      else if (this.mode === 'codex' || this.mode === 'saves' || this.mode === 'controls') {
+        this.setMode(this.prevModalMode || 'menu');
+      }
+    };
+    this.input.gamepad.onMenuTab = (dir) => {
+      if (this.mode === 'anvil') {
+        const tabs = ['upgrades', 'supplies'];
+        const i = tabs.indexOf(this.anvilTab);
+        this.anvilTab = tabs[(i + dir + tabs.length) % tabs.length];
+        this.renderAnvil();
+      } else if (this.mode === 'codex') {
+        const tabs = ['quests', 'bestiary', 'relics', 'lore', 'trophies'];
+        const i = tabs.indexOf(this.codexTab);
+        this.codexTab = tabs[(i + dir + tabs.length) % tabs.length];
+        this.renderCodex();
+      }
+    };
     this.resize();
     window.addEventListener('resize', () => this.resize());
     window.visualViewport?.addEventListener('resize', () => this.resize());
@@ -80,6 +113,7 @@ class CoreDelverGame {
     this.snapCameraTo(this.world.spawnX, this.world.spawnY - 40);
     this.updateMenuButtons();
     this.syncTouchUI();
+    this.syncGamepadUI();
     this.syncPeacefulUI();
     this.syncDiffUI();
     this.syncSettingsUI();
@@ -768,9 +802,31 @@ class CoreDelverGame {
 
   syncTouchUI() {
     $('chk-touch-menu').checked = !!this.touchEnabled;
-    const active = this.touchEnabled && this.mode === 'playing';
+    const gpAutoHide = this.input?.gamepad?.connected && this.prefs.touchMode !== true;
+    const active = this.touchEnabled && !gpAutoHide && this.mode === 'playing';
     $('touch-controls').classList.toggle('hidden', !active);
     document.body.classList.toggle('touch-active', active);
+    document.body.classList.toggle('touch-mode', !!this.touchEnabled && !gpAutoHide);
+    this.updateTutorialUI();
+  }
+
+  syncGamepadUI() {
+    const gp = this.input?.gamepad;
+    const connected = !!(gp && gp.connected);
+    document.body.classList.toggle('gamepad-active', connected);
+    const badge = $('gp-badge');
+    if (badge) {
+      if (connected) {
+        badge.textContent = `🎮 ${gp.name}`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+    const pauseBadge = $('gp-pause-status');
+    if (pauseBadge) {
+      pauseBadge.textContent = connected ? `🎮 ${gp.name} Connected` : '🎮 No Controller Connected';
+    }
   }
 
   syncPeacefulUI() {
@@ -1165,6 +1221,7 @@ class CoreDelverGame {
       this.lastFrameTs = ts;
       const dt = Math.min(0.05, Math.max(0, rawDt));
       this.time += dt;
+      this.input.pollGamepad(dt, this.mode);
 
       if (this.hitStop > 0) {
         this.hitStop -= dt;
@@ -2827,11 +2884,13 @@ class CoreDelverGame {
     }
 
     // Interactive Prompts (NPCs, Lore Tablets, Warp Elevators, Anvil)
+    const gpOn = !!this.input?.gamepad?.connected;
+    const keyHint = (label) => gpOn ? `[Y] ${label}` : this.touchEnabled ? `TAP: ${label}` : `[F] ${label}`;
     if (this.world.npcs) {
       for (const npc of this.world.npcs) {
         if (Math.hypot(p.x - npc.x, p.y - (npc.y - 20)) < 68) {
           const meta = NPCS[npc.id];
-          promptText = this.touchEnabled ? `💬 TAP: TALK TO ${meta.name}` : `💬 [F] TALK TO ${meta.name}`;
+          promptText = `💬 ${keyHint(`TALK TO ${meta.name}`)}`;
           promptAction = () => this.openNpcDialog(npc.id);
           break;
         }
@@ -2841,7 +2900,7 @@ class CoreDelverGame {
       for (const lt of this.world.loreTablets) {
         if (Math.hypot(p.x - lt.x, p.y - (lt.y - 20)) < 64) {
           const info = LORE_TABLETS.find((t) => t.id === lt.id);
-          promptText = this.touchEnabled ? `📜 TAP: READ ${info?.title || 'TABLET'}` : `📜 [F] READ TABLET`;
+          promptText = `📜 ${keyHint(this.touchEnabled && !gpOn ? `READ ${info?.title || 'TABLET'}` : 'READ TABLET')}`;
           promptAction = () => this.openLoreTablet(lt.id);
           break;
         }
@@ -2850,7 +2909,7 @@ class CoreDelverGame {
     if (!promptText && this.world.elevators) {
       for (const el of this.world.elevators) {
         if (this.activatedCheckpoints.includes(el.id) && Math.hypot(p.x - el.x, p.y - (el.y - 24)) < 62) {
-          promptText = this.touchEnabled ? '🌀 TAP: WARP ELEVATOR' : '🌀 [F] WARP ELEVATOR';
+          promptText = `🌀 ${keyHint('WARP ELEVATOR')}`;
           promptAction = () => this.openWarpModal();
           break;
         }
@@ -2859,7 +2918,7 @@ class CoreDelverGame {
     if (!promptText) {
       for (const an of this.world.anvils) {
         if (Math.hypot(p.x - an.x, p.y - (an.y - 18)) < 68) {
-          promptText = this.touchEnabled ? '⚒ TAP: FORGE & SHOP' : '⚒ [F] FORGE & SHOP';
+          promptText = `⚒ ${keyHint('FORGE & SHOP')}`;
           promptAction = () => this.openAnvil();
           break;
         }
@@ -2955,6 +3014,15 @@ class CoreDelverGame {
   shake(mag) {
     if (!this.shakeEnabled) return;
     this.cam.shake = Math.max(this.cam.shake, mag);
+    if (this.input?.gamepad?.connected && mag >= 2.2) {
+      const now = this.time || 0;
+      if (now - (this.lastRumbleAt || -1) > 0.09) {
+        this.lastRumbleAt = now;
+        const weak = Math.min(0.85, mag / 12);
+        const strong = Math.min(0.95, Math.max(0, (mag - 2) / 10));
+        this.input.gamepad.rumble(Math.min(200, Math.round(60 + mag * 10)), weak, strong);
+      }
+    }
   }
 
   updateCamera(dt) {

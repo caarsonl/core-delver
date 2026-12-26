@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=11" />
+  <link rel="stylesheet" href="css/styles.css?v=12" />
 </head>
 <body>
   <div id="game-shell">
@@ -189,7 +189,7 @@
           <div class="hero-titles">
             <p class="eyebrow">v4.0 • 6,371m</p>
             <h1 class="game-title">CORE DELVER</h1>
-            <p class="subtitle">Surface to the Core — clean pixel action on desktop &amp; iPhone.</p>
+            <p class="subtitle">Desktop, iPhone, Xbox &amp; Arcade Joystick ready.</p>
           </div>
         </div>
 
@@ -225,7 +225,8 @@
               <span>Peaceful</span>
             </label>
           </div>
-          <span class="version-tag">v4.0 • iPhone / iPad / PC</span>
+          <span id="gp-badge" class="gp-badge hidden">🎮 Controller</span>
+          <span class="version-tag">v4.0 • Joystick + Touch</span>
         </div>
       </div>
     </div>
@@ -306,6 +307,7 @@
           <button id="btn-pause-close" class="icon-btn" type="button" aria-label="Resume">✕</button>
         </div>
         <div id="pause-stats" class="stat-grid"></div>
+        <div id="gp-pause-status" class="gp-pause-status">🎮 No Controller Connected</div>
         <div class="relic-showcase">
           <div class="section-label">RELICS DISCOVERED</div>
           <div id="pause-relics" class="relic-dots-grid"></div>
@@ -403,6 +405,19 @@
             <h3>8 STRATA (0m → 6,371m)</h3>
             <p class="strata-note">Surface (0m) → Caverns (400m) → Aquifer (1,200m) → Fungal (2,100m) → Crystal (3,000m) → Catacombs (3,950m) → Mantle (4,850m) → Inner Core (5,800m–6,371m)</p>
           </div>
+          <div class="guide-col">
+            <h3>🎮 XBOX / ARCADE JOYSTICK</h3>
+            <ul class="key-list">
+              <li><kbd>Stick</kbd> / <kbd>D-Pad</kbd> <span>Move, Climb &amp; Menu Nav</span></li>
+              <li><kbd>A</kbd> / <kbd>Btn 1</kbd> <span>Jump / Confirm</span></li>
+              <li><kbd>X</kbd> / <kbd>RT</kbd> <span>Attack / Mine / Parry</span></li>
+              <li><kbd>B</kbd> / <kbd>LT</kbd> <span>Dash / Back</span></li>
+              <li><kbd>Y</kbd> / <kbd>Btn 4</kbd> <span>Interact (NPC / Forge)</span></li>
+              <li><kbd>LB</kbd> / <kbd>RB</kbd> <span>Switch Weapon / Tab</span></li>
+              <li><kbd>RS</kbd> / <kbd>L3</kbd> <kbd>R3</kbd> <span>Potion / Elixir / TNT / Torch</span></li>
+              <li><kbd>Select</kbd> / <kbd>Start</kbd> <span>Map / Pause</span></li>
+            </ul>
+          </div>
         </div>
         <div class="modal-buttons single-row">
           <button id="btn-controls-ok" class="btn btn-primary" type="button">GOT IT</button>
@@ -444,6 +459,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=11"></script>
+  <script type="module" src="js/main.js?v=12"></script>
 </body>
 </html>

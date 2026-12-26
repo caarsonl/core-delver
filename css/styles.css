@@ -1642,3 +1642,38 @@ html, body, #game-shell {
   .modal-card { padding: 12px 14px; gap: 8px; }
   .codex-body { max-height: 46dvh; }
 }
+
+/* ==================== GAMEPAD / ARCADE JOYSTICK SUPPORT ==================== */
+.gp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: rgba(24, 54, 42, 0.92);
+  border: 1.5px solid #6be09a;
+  color: #b4ffd0;
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  font-weight: 700;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.gp-pause-status {
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  color: var(--ink-muted);
+  background: #121620;
+  border: 1.5px solid #30374c;
+  padding: 5px 8px;
+}
+.gp-focus {
+  outline: 3px solid #ffe066 !important;
+  outline-offset: 2px;
+  filter: brightness(1.12);
+  box-shadow: 0 0 0 2px #0a0b0f, 0 0 12px rgba(255, 224, 102, 0.55) !important;
+}
+#controls-screen .modal-wide {
+  width: min(860px, 95vw);
+}
+

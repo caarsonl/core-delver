@@ -1,8 +1,11 @@
-// Unified Keyboard + Mouse + iOS-safe Multi-Touch input manager
+// Unified Keyboard + Mouse + iOS-safe Multi-Touch + Hardware Gamepad/Arcade Joystick input manager
+import { GamepadManager } from './gamepad.js?v=12';
+
 export class InputManager {
   constructor() {
     this.keys = new Set();
     this.touch = new Set();
+    this.gamepad = new GamepadManager();
     this.jumpBuffer = 0;
     this.explicitJumpBuffer = 0;
     this.attackQueued = false;
@@ -12,6 +15,7 @@ export class InputManager {
     this.weaponCycleQueued = 0;
     this.pauseQueued = false;
     this.potionQueued = false;
+    this.elixirQueued = false;
     this.bombQueued = false;
     this.torchQueued = false;
     this.mapQueued = false;
@@ -28,6 +32,7 @@ export class InputManager {
   clearAll() {
     this.keys.clear();
     this.touch.clear();
+    this.gamepad.clearHeld();
     this.jumpBuffer = 0;
     this.explicitJumpBuffer = 0;
     this.pointerAttack = false;
@@ -324,28 +329,32 @@ export class InputManager {
     window.addEventListener('touchcancel', globalTouchRelease, { passive: true });
   }
 
+  pollGamepad(dt, mode) {
+    this.gamepad.poll(dt, this, mode);
+  }
+
   tick(dt) {
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     this.explicitJumpBuffer = Math.max(0, this.explicitJumpBuffer - dt);
   }
 
   get left() {
-    return this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touch.has('left');
+    return this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touch.has('left') || this.gamepad.left;
   }
   get right() {
-    return this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touch.has('right');
+    return this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touch.has('right') || this.gamepad.right;
   }
   get up() {
-    return this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touch.has('up');
+    return this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touch.has('up') || this.gamepad.up;
   }
   get down() {
-    return this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touch.has('down');
+    return this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touch.has('down') || this.gamepad.down;
   }
   get jumpHeld() {
-    return this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touch.has('jump');
+    return this.keys.has('Space') || this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touch.has('jump') || this.gamepad.jumpHeld;
   }
   get attackHeld() {
-    return this.keys.has('KeyJ') || this.keys.has('KeyZ') || this.touch.has('attack') || this.pointerAttack;
+    return this.keys.has('KeyJ') || this.keys.has('KeyZ') || this.touch.has('attack') || this.pointerAttack || this.gamepad.attackHeld;
   }
 
   consumeJump() {
