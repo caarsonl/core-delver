@@ -1,7 +1,7 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=10';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=10';
-import { buildTileAtlas } from './tileatlas.js?v=10';
-import { NPCS } from './data2.js?v=10';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=11';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=11';
+import { buildTileAtlas } from './tileatlas.js?v=11';
+import { NPCS } from './data2.js?v=11';
 
 export class GameRenderer {
   constructor() {
@@ -1517,7 +1517,7 @@ export class GameRenderer {
   }
 
   drawDepthGauge(ctx, w, h, depthM) {
-    if (w < 460) return;
+    if (w < 480 || h < 460) return;
     const gx = Math.round(w - 22);
     const gy0 = Math.round(Math.max(96, h * 0.22));
     const gh = Math.round(Math.min(264, h * 0.48));
@@ -1592,8 +1592,8 @@ export class GameRenderer {
     const dx = sx - w / 2;
     const dy = sy - h / 2;
     const ang = Math.atan2(dy, dx);
-    const padX = Math.min(w * 0.42, w / 2 - 48);
-    const padY = Math.min(h * 0.36, h / 2 - 86);
+    const padX = Math.min(w * 0.40, w / 2 - (game.touchEnabled ? 58 : 48));
+    const padY = Math.min(h * 0.34, h / 2 - (game.touchEnabled && h > w ? 160 : 96));
     const ax = Math.round(w / 2 + Math.cos(ang) * padX);
     const ay = Math.round(h / 2 + Math.sin(ang) * padY);
     const distM = Math.round(Math.hypot(target.x - game.player.x, target.y - game.player.y) / 14);
@@ -1630,10 +1630,13 @@ export class GameRenderer {
   }
 
   drawMiniMap(ctx, w, h, world, game, time) {
-    const mh = Math.min(460, Math.max(200, h - 240));
-    const mw = Math.min(360, Math.round(mh * 0.62), w - 40);
+    const isShort = h < 480;
+    const mh = isShort
+      ? Math.max(150, h - 135)
+      : Math.min(460, Math.max(200, h - (w < 540 ? 290 : 240)));
+    const mw = Math.min(360, Math.max(185, Math.round(mh * 0.62)), w - 44);
     const ox = Math.round((w - mw) / 2);
-    const oy = Math.round((h - mh) / 2) - 4;
+    const oy = Math.round((h - mh) / 2) + (isShort ? 8 : -4);
     const cw = mw / WORLD_COLS;
     const ch = mh / WORLD_ROWS;
 

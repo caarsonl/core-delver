@@ -1,26 +1,26 @@
 :root {
-  --bg-deep: #121319;
-  --panel-bg: rgba(24, 26, 36, 0.94);
-  --panel-solid: #1b1d28;
-  --panel-elev: #282b3a;
-  --border-gold: #e6a845;
+  --bg-deep: #10131c;
+  --panel-bg: rgba(16, 20, 30, 0.84);
+  --panel-solid: #171b27;
+  --panel-elev: #232839;
+  --border-gold: #dfaa4e;
   --border-dark: #0a0b0f;
-  --border-soft: #464b61;
+  --border-soft: #3a4258;
   --accent-amber: #f7c348;
   --accent-amber-deep: #c97f1d;
   --accent-ember: #e85833;
   --accent-crystal: #4ed2f5;
-  --accent-hp: #e64545;
+  --accent-hp: #e84c4c;
   --accent-heal: #59c96c;
-  --ink: #fff4df;
-  --ink-muted: #bdb3a2;
+  --ink: #fff6e5;
+  --ink-muted: #b8b3aa;
   --font-display: 'Press Start 2P', monospace;
   --font-body: 'Silkscreen', 'Courier New', monospace;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-  --pixel-shadow: 0 0 0 3px #0a0b0f, 0 6px 0 0 rgba(0, 0, 0, 0.45);
+  --pixel-shadow: 0 3px 0 0 rgba(5, 7, 12, 0.65);
 }
 
 *, *::before, *::after {
@@ -1282,4 +1282,363 @@ body.touch-active .quick-item-bar {
   body.touch-active .context-prompt { bottom: calc(272px + var(--safe-bottom)); }
 }
 
+/* ==================== CORE DELVER 4.0 — CLEAN GUI & IPHONE OVERHAUL ==================== */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 
+/* Softer, cleaner dark-glass pixel cards */
+.hud-card,
+.weapon-bar,
+.quick-item-bar,
+.tutorial-pill,
+.quest-pill,
+.event-hud,
+.buff-hud,
+.boss-hud,
+.menu-panel,
+.modal-card {
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+}
+
+.hud-card {
+  box-shadow: var(--pixel-shadow), inset 0 1px 0 rgba(255, 240, 195, 0.16);
+}
+.energy-meter { height: 8px; }
+.hud-vitals { gap: 4px; padding: 6px 8px; }
+.hud-depth { padding: 5px 11px; }
+.hud-resources { padding: 6px 10px; }
+.weapon-bar {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  border-color: rgba(223, 170, 78, 0.78);
+}
+.quick-item-bar {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  border-color: rgba(130, 145, 180, 0.65);
+}
+.qi-btn.empty {
+  opacity: 0.42;
+}
+.qi-btn.empty .qi-cnt {
+  color: #8f96aa;
+}
+
+/* Cleaner Main Menu 2-col row */
+.menu-panel {
+  gap: 14px;
+  width: min(460px, 94vw);
+  padding: clamp(16px, 3vw, 24px);
+}
+.menu-buttons { gap: 9px; }
+.menu-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Hide keyboard hints whenever Touch Controls are active */
+body.touch-active .w-key,
+body.touch-active .qi-key {
+  display: none;
+}
+
+/* Ergonomic translucent iPhone Touch Controls */
+.t-btn {
+  background: rgba(18, 23, 36, 0.56);
+  border: 2px solid rgba(223, 170, 78, 0.62);
+  box-shadow: 0 2px 0 rgba(5, 7, 12, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  border-radius: 6px;
+}
+.t-btn.pressed,
+.t-btn:active {
+  background: rgba(247, 195, 72, 0.48);
+  border-color: #ffe399;
+}
+.t-ladder {
+  border-color: rgba(155, 168, 196, 0.48);
+  opacity: 0.66;
+}
+.t-ladder.near-ladder {
+  opacity: 1;
+  border-color: var(--accent-amber);
+  background: rgba(247, 195, 72, 0.34);
+}
+.t-attack {
+  border-color: rgba(232, 92, 58, 0.85);
+  background: rgba(138, 38, 22, 0.58);
+}
+.t-jump {
+  border-color: rgba(247, 195, 72, 0.9);
+  background: rgba(156, 98, 20, 0.56);
+}
+.t-dash {
+  border-color: rgba(78, 210, 245, 0.82);
+  background: rgba(24, 78, 98, 0.52);
+}
+
+/* Prevent iOS rubber-band / Dynamic Island clipping on shell */
+html, body, #game-shell {
+  height: 100dvh;
+  max-height: 100dvh;
+}
+.overlay {
+  padding: max(10px, var(--safe-top)) max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left));
+}
+.modal-card {
+  max-height: calc(100dvh - 20px - var(--safe-top) - var(--safe-bottom));
+}
+
+/* ===== iPhone & Narrow Portrait (<= 600px wide) ===== */
+@media (max-width: 600px) and (orientation: portrait) {
+  .hud {
+    padding: calc(8px + var(--safe-top)) calc(8px + var(--safe-right)) calc(8px + var(--safe-bottom)) calc(8px + var(--safe-left));
+  }
+  .hud-top {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas:
+      "vitals depth actions"
+      "res res res";
+    align-items: center;
+    gap: 6px;
+  }
+  .hud-vitals {
+    grid-area: vitals;
+    min-width: 0;
+    width: 100%;
+    padding: 5px 6px;
+    gap: 3px;
+  }
+  .bar-icon { font-size: 11px; width: 13px; }
+  .meter { height: 13px; }
+  .energy-meter { height: 7px; }
+  .xp-meter { height: 5px; }
+  .meter-text { font-size: 6px; }
+  .lvl-badge { font-size: 5.5px; min-width: 24px; }
+
+  .hud-depth {
+    grid-area: depth;
+    min-width: 68px;
+    padding: 4px 7px;
+  }
+  .depth-value { font-size: 12px; }
+  .depth-value small { font-size: 8px; }
+  .biome-label { font-size: 6px; max-width: 78px; overflow: hidden; text-overflow: ellipsis; }
+
+  .hud-right-group {
+    display: contents;
+  }
+  .hud-actions {
+    grid-area: actions;
+    gap: 5px;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    font-size: 11px;
+  }
+  .hud-resources {
+    grid-area: res;
+    justify-content: center;
+    gap: 12px;
+    padding: 4px 10px;
+    font-size: 8px;
+    width: fit-content;
+    margin: 0 auto;
+  }
+  .res-dot { width: 8px; height: 8px; }
+
+  /* Place compact Tool Strip cleanly right beneath the resource pill! */
+  .quick-item-bar,
+  body.touch-active .quick-item-bar {
+    top: calc(92px + var(--safe-top));
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 4px;
+    padding: 3px 4px;
+  }
+  .qi-btn {
+    width: 34px;
+    height: 32px;
+    border-width: 1.5px;
+  }
+  .qi-ico { font-size: 14px; }
+  .qi-cnt { font-size: 6px; bottom: 0; right: 2px; }
+
+  .tutorial-pill {
+    top: calc(136px + var(--safe-top));
+    font-size: 7.5px;
+    padding: 4px 8px;
+    max-width: 92vw;
+    gap: 6px;
+  }
+  .quest-pill { display: none; }
+  .event-hud {
+    top: calc(136px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 160px;
+    padding: 5px 8px;
+  }
+  .buff-hud {
+    top: calc(176px + var(--safe-top));
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 6px;
+    white-space: nowrap;
+  }
+  .toast-container {
+    top: calc(140px + var(--safe-top));
+    right: 8px;
+    left: 8px;
+    align-items: center;
+  }
+  .toast { font-size: 8.5px; padding: 6px 10px; }
+
+  /* Keep Weapon Bar right above the thumb zone with zero crowding */
+  .weapon-bar {
+    bottom: calc(12px + var(--safe-bottom));
+    max-width: calc(100vw - 16px);
+    padding: 4px;
+    gap: 4px;
+  }
+  body.touch-active .weapon-bar {
+    bottom: calc(170px + var(--safe-bottom));
+  }
+  .weapon-slot { width: 39px; height: 39px; }
+  .weapon-slot .w-ico { font-size: 15px; }
+  .weapon-slot .w-name { display: none; }
+
+  body.touch-active .context-prompt {
+    bottom: calc(220px + var(--safe-bottom));
+    font-size: 8px;
+    padding: 8px 12px;
+  }
+
+  /* Generous ergonomic iPhone thumb pads */
+  .touch-left {
+    left: calc(10px + var(--safe-left));
+    bottom: calc(12px + var(--safe-bottom));
+    gap: 5px;
+  }
+  .t-horiz-row { gap: 8px; }
+  .t-dir { width: 58px; height: 58px; font-size: 17px; }
+  .t-ladder { width: 50px; height: 36px; font-size: 12px; }
+
+  .touch-right {
+    right: calc(10px + var(--safe-right));
+    bottom: calc(12px + var(--safe-bottom));
+    gap: 8px;
+  }
+  .t-dash { width: 54px; height: 46px; font-size: 7px; }
+  .t-attack { width: 64px; height: 64px; }
+  .t-attack span { font-size: 20px; }
+  .t-jump { width: 74px; height: 74px; font-size: 9px; }
+
+  /* Clean mobile modals */
+  .menu-hero { flex-direction: column; text-align: center; gap: 10px; }
+  .hero-badge { width: 78px; height: 78px; }
+  .relic-dots-grid { grid-template-columns: repeat(2, 1fr); }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  #anvil-screen .upgrade-grid { grid-template-columns: 1fr; }
+}
+
+/* ===== iPhone Landscape (<= 480px tall) ===== */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hud {
+    padding: max(6px, var(--safe-top)) max(12px, var(--safe-right)) max(6px, var(--safe-bottom)) max(12px, var(--safe-left));
+  }
+  .hud-vitals { min-width: 118px; padding: 4px 6px; gap: 2px; }
+  .meter { height: 11px; }
+  .energy-meter { height: 6px; }
+  .xp-meter { height: 4px; }
+  .meter-text { font-size: 5.5px; }
+  .lvl-badge { font-size: 5.5px; min-width: 24px; }
+  .hud-depth { min-width: 78px; padding: 3px 7px; }
+  .depth-value { font-size: 11px; }
+  .biome-label { font-size: 5.5px; }
+  .hud-resources { padding: 4px 8px; gap: 7px; font-size: 7px; }
+  .icon-btn { width: 32px; height: 32px; font-size: 10px; }
+  .quest-pill { display: none; }
+  .tutorial-pill { top: calc(48px + var(--safe-top)); font-size: 7px; padding: 3px 8px; }
+  .event-hud { top: calc(48px + var(--safe-top)); min-width: 132px; padding: 4px 7px; }
+  .buff-hud { top: calc(86px + var(--safe-top)); font-size: 6px; padding: 3px 6px; }
+  .toast-container { top: calc(48px + var(--safe-top)); }
+  .toast { font-size: 7.5px; padding: 5px 8px; }
+
+  /* Nest thumb pads snug in the lower corners, clear of notch/Dynamic Island */
+  .touch-left {
+    left: max(12px, var(--safe-left));
+    bottom: max(8px, var(--safe-bottom));
+    gap: 4px;
+  }
+  .t-horiz-row { gap: 7px; }
+  .t-dir { width: 54px; height: 54px; font-size: 15px; }
+  .t-ladder { width: 46px; height: 30px; font-size: 10px; }
+
+  .touch-right {
+    right: max(12px, var(--safe-right));
+    bottom: max(8px, var(--safe-bottom));
+    gap: 7px;
+  }
+  .t-dash { width: 50px; height: 42px; font-size: 6.5px; }
+  .t-attack { width: 60px; height: 58px; }
+  .t-jump { width: 68px; height: 68px; font-size: 8px; }
+
+  /* Center both docks cleanly between left D-pad and right Action cluster */
+  .quick-item-bar,
+  body.touch-active .quick-item-bar {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(56px + var(--safe-bottom));
+    gap: 3px;
+    padding: 3px;
+    max-width: calc(100vw - 340px);
+    overflow-x: auto;
+  }
+  .qi-btn { width: 31px; height: 30px; }
+  .qi-ico { font-size: 13px; }
+  .qi-cnt { font-size: 5.5px; }
+
+  .weapon-bar,
+  body.touch-active .weapon-bar {
+    bottom: max(8px, var(--safe-bottom));
+    max-width: calc(100vw - 330px);
+    padding: 3px;
+    gap: 3px;
+  }
+  .weapon-slot { width: 36px; height: 36px; }
+  .weapon-slot .w-ico { font-size: 14px; }
+  .weapon-slot .w-name { display: none; }
+
+  .context-prompt,
+  body.touch-active .context-prompt {
+    bottom: calc(96px + var(--safe-bottom));
+    font-size: 7.5px;
+    padding: 6px 10px;
+  }
+
+  /* Compact Main Menu so PLAY fits without scrolling on 844x390 */
+  .menu-panel {
+    width: min(460px, 76vw);
+    padding: 12px 16px;
+    gap: 10px;
+  }
+  .hero-badge { width: 64px; height: 64px; }
+  .game-title { font-size: 20px; }
+  .subtitle { font-size: 9px; margin-top: 4px; }
+  .btn { padding: 9px 12px; font-size: 9.5px; }
+  .modal-card { padding: 12px 14px; gap: 8px; }
+  .codex-body { max-height: 46dvh; }
+}

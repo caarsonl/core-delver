@@ -65,11 +65,32 @@ export class InputManager {
     });
   }
 
-  findActionButtonAt(x, y) {
+  findActionButtonAt(x, y, allowNearestDir = false) {
     const el = document.elementFromPoint(x, y);
-    if (!el) return null;
-    const btn = el.closest('[data-action]');
-    return btn && this.touchContainer?.contains(btn) ? btn : null;
+    if (el) {
+      const btn = el.closest('[data-action]');
+      if (btn && this.touchContainer?.contains(btn)) return btn;
+    }
+    if (allowNearestDir && this.touchContainer) {
+      const pad = this.touchContainer.querySelector('.touch-left');
+      if (pad) {
+        const pr = pad.getBoundingClientRect();
+        if (x >= pr.left - 24 && x <= pr.right + 28 && y >= pr.top - 24 && y <= pr.bottom + 24) {
+          let best = null;
+          let bestDist = 72;
+          pad.querySelectorAll('[data-action]').forEach((b) => {
+            const r = b.getBoundingClientRect();
+            const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2));
+            if (d < bestDist) {
+              bestDist = d;
+              best = b;
+            }
+          });
+          return best;
+        }
+      }
+    }
+    return null;
   }
 
   attach(canvas, touchContainer, onUserGesture = null) {
@@ -150,19 +171,23 @@ export class InputManager {
     });
 
     // Prevent iOS long-press magnifying glass, callout & rubber-band scroll on canvas/HUD/buttons
+    const isScrollableDock = (target) => {
+      return !!(target && target.closest && target.closest('.weapon-bar, .quick-item-bar'));
+    };
+
     const preventIOSTouchDefault = (e) => {
       unlock();
       if (isInsideScrollableModal(e.target)) return;
+      if (isScrollableDock(e.target)) return;
       // Allow regular taps on normal buttons outside touch-controls (pause, mute, weapon bar, context prompt)
       if (e.target && e.target.closest && e.target.closest('#hud button:not(.t-btn)')) {
-        // Still stop long-press callout on touchstart only if not a quick tap? No, keep click firing!
         return;
       }
       if (e.cancelable) e.preventDefault();
     };
     document.addEventListener('touchstart', preventIOSTouchDefault, { passive: false });
     document.addEventListener('touchmove', (e) => {
-      if (isInsideScrollableModal(e.target)) return;
+      if (isInsideScrollableModal(e.target) || isScrollableDock(e.target)) return;
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
 
@@ -204,7 +229,7 @@ export class InputManager {
       if (e.cancelable) e.preventDefault();
       for (let i = 0; i < e.changedTouches.length; i++) {
         const t = e.changedTouches[i];
-        const btn = this.findActionButtonAt(t.clientX, t.clientY);
+        const btn = this.findActionButtonAt(t.clientX, t.clientY, true);
         if (!btn) continue;
         const action = btn.dataset.action;
         this.activeTouches.set(t.identifier, { action, el: btn });
@@ -222,7 +247,7 @@ export class InputManager {
         if (!prev) continue;
         // Allow smooth thumb sliding across D-pad buttons!
         if (isDirAction(prev.action)) {
-          const btn = this.findActionButtonAt(t.clientX, t.clientY);
+          const btn = this.findActionButtonAt(t.clientX, t.clientY, true);
           if (btn && isDirAction(btn.dataset.action)) {
             if (btn.dataset.action !== prev.action) {
               this.activeTouches.set(t.identifier, { action: btn.dataset.action, el: btn });

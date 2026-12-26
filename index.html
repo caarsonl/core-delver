@@ -4,25 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Core Delver" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
-  <meta name="theme-color" content="#1e212a" />
-  <meta name="description" content="Core Delver 3.0 — An epic 6,371m 16-bit underground adventure across 8 living strata, 8 weapons, 4 Ancient Sigils, 4 Mini-Bosses, 16 Relics, and New Game+ Ascension." />
-  <title>Core Delver 3.0 — Abyssal Expedition</title>
+  <meta name="theme-color" content="#131722" />
+  <meta name="description" content="Core Delver 4.0 — Clean 16-bit underground adventure from the surface to 6,371m, redesigned for desktop and iPhone touch play." />
+  <title>Core Delver 4.0</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=10" />
+  <link rel="stylesheet" href="css/styles.css?v=11" />
 </head>
 <body>
   <div id="game-shell">
     <canvas id="game-canvas" aria-label="Core Delver Game Canvas"></canvas>
 
-    <!-- IN-GAME HUD -->
+    <!-- IN-GAME HUD (4.0 Clean Layout) -->
     <div id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-top">
         <!-- Left: Vitals, Energy & XP -->
@@ -34,11 +35,11 @@
               <span id="hud-hp-text" class="meter-text">100/100</span>
             </div>
           </div>
-          <div class="bar-row">
+          <div class="bar-row en-row">
             <span class="bar-icon energy-icon" aria-hidden="true">⚡</span>
             <div class="meter energy-meter">
               <div id="hud-en-fill" class="meter-fill energy-fill" style="width:100%"></div>
-              <span id="hud-en-text" class="meter-text">ENERGY</span>
+              <span id="hud-en-text" class="meter-text sr-only">ENERGY</span>
             </div>
           </div>
           <div class="bar-row xp-row">
@@ -84,7 +85,7 @@
 
       <!-- Tutorial Hint Pill -->
       <div id="tutorial-pill" class="tutorial-pill hidden">
-        <span id="tutorial-text">[1/6] Move Left / Right with A/D</span>
+        <span id="tutorial-text">1/6 • Move with A/D or ◀ ▶</span>
         <button id="btn-tut-skip" class="tut-skip-btn" type="button" title="Skip Tutorial" aria-label="Skip Tutorial">✕</button>
       </div>
 
@@ -153,7 +154,7 @@
     <!-- TOAST NOTIFICATIONS -->
     <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-    <!-- TOUCH CONTROLS (Mobile / iPad / Toggleable) -->
+    <!-- TOUCH CONTROLS (Mobile / iPhone / iPad) -->
     <div id="touch-controls" class="touch-controls hidden" aria-hidden="true">
       <div class="touch-left">
         <button id="t-up" class="t-btn t-ladder" type="button" data-action="up" aria-label="Climb Up">▲</button>
@@ -178,7 +179,7 @@
       </div>
     </div>
 
-    <!-- MAIN MENU OVERLAY -->
+    <!-- MAIN MENU OVERLAY (4.0 Clean & Simple) -->
     <div id="menu-screen" class="overlay menu-overlay">
       <div class="menu-panel">
         <div class="menu-hero">
@@ -186,9 +187,9 @@
             <img src="assets/sprites/player_portrait.png" alt="Core Delver Explorer" class="hero-portrait" draggable="false" />
           </div>
           <div class="hero-titles">
-            <p class="eyebrow">EXPEDITION 3.0 • 6,371m</p>
+            <p class="eyebrow">v4.0 • 6,371m</p>
             <h1 class="game-title">CORE DELVER</h1>
-            <p class="subtitle">8 living strata, 8 weapons, 4 Ancient Sigils, 4 Mini-Bosses, 16 Relics &amp; New Game+.</p>
+            <p class="subtitle">Surface to the Core — clean pixel action on desktop &amp; iPhone.</p>
           </div>
         </div>
 
@@ -200,13 +201,15 @@
           <button id="btn-new-game" class="btn btn-primary" type="button">
             <span>NEW EXPEDITION</span>
           </button>
-          <button id="btn-load-saves" class="btn btn-secondary" type="button">
-            <span>LOAD / SAVE SLOTS</span>
-          </button>
-          <button id="btn-diff-menu" class="btn btn-ghost btn-sm" type="button">
-            <span>DIFFICULTY: HARD</span>
-          </button>
-          <button id="btn-controls" class="btn btn-ghost" type="button">
+          <div class="menu-row-2">
+            <button id="btn-load-saves" class="btn btn-secondary btn-sm" type="button">
+              <span>SAVES</span>
+            </button>
+            <button id="btn-diff-menu" class="btn btn-ghost btn-sm" type="button">
+              <span>DIFFICULTY: HARD</span>
+            </button>
+          </div>
+          <button id="btn-controls" class="btn btn-ghost btn-sm" type="button">
             <span>CONTROLS &amp; GUIDE</span>
           </button>
         </div>
@@ -222,7 +225,7 @@
               <span>Peaceful</span>
             </label>
           </div>
-          <span class="version-tag">v3.0 • Abyssal 6,371m</span>
+          <span class="version-tag">v4.0 • iPhone / iPad / PC</span>
         </div>
       </div>
     </div>
@@ -441,6 +444,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=10"></script>
+  <script type="module" src="js/main.js?v=11"></script>
 </body>
 </html>

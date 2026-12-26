@@ -1,4 +1,4 @@
-import { T } from './config.js?v=10';
+import { T } from './config.js?v=11';
 
 // Handcrafted 24x24 native pixel-art tiles (drawn with imageSmoothingEnabled=false at 48x48 = crisp 2x classic pixels!)
 const P = 24;

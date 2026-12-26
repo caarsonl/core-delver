@@ -1,12 +1,12 @@
 // Core Delver 3.0 — The Abyssal Expedition Data: NPCs, Lore, Quests, Achievements, Tutorial, Bestiary
 
 export const TUTORIAL_STEPS = [
-  { id: 'move', text: 'Move Left / Right with A/D (or ◀ ▶)', key: 'MOVE' },
-  { id: 'jump', text: 'Jump onto ledges with Space / W (or JUMP)', key: 'JUMP' },
-  { id: 'ladder', text: 'Step onto the mine ladder — auto-grabs! Use S/W to climb', key: 'CLIMB' },
-  { id: 'attack', text: 'Swing your Pickaxe with J / Click (or ATK) to mine ore & crates', key: 'MINE' },
-  { id: 'dash', text: 'Press Shift / K (or DASH) to dodge danger — or slide on ladders!', key: 'DASH' },
-  { id: 'map', text: 'Press M (or MAP) to inspect the 6,371m Abyssal Radar & Sigils!', key: 'MAP' },
+  { id: 'move', text: 'Move with A/D or ◀ ▶', touchText: 'Hold ◀ / ▶ to move', key: 'MOVE' },
+  { id: 'jump', text: 'Jump with Space / W', touchText: 'Tap JUMP to leap', key: 'JUMP' },
+  { id: 'ladder', text: 'Step on ladder — use S/W to climb', touchText: 'Use ▲ / ▼ on ladders', key: 'CLIMB' },
+  { id: 'attack', text: 'Attack / mine with J or Click', touchText: 'Tap ATK to mine & fight', key: 'MINE' },
+  { id: 'dash', text: 'Dash with Shift / K to dodge', touchText: 'Tap DASH to dodge', key: 'DASH' },
+  { id: 'map', text: 'Open Abyssal Radar with M', touchText: 'Tap 🗺 for the map', key: 'MAP' },
 ];
 
 export const NPCS = {

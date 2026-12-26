@@ -2,20 +2,20 @@ import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, DIFFICULTIES,
-} from './config.js?v=10';
-import { sfx } from './audio.js?v=10';
-import { music } from './music.js?v=10';
-import { loadSprites } from './sprites.js?v=10';
+} from './config.js?v=11';
+import { sfx } from './audio.js?v=11';
+import { music } from './music.js?v=11';
+import { loadSprites } from './sprites.js?v=11';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=10';
-import { ParticleSystem } from './particles.js?v=10';
-import { buildWorld } from './level.js?v=10';
-import { InputManager } from './input.js?v=10';
-import { GameRenderer } from './renderer.js?v=10';
-import { EventManager } from './events.js?v=10';
-import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=10';
+} from './storage.js?v=11';
+import { ParticleSystem } from './particles.js?v=11';
+import { buildWorld } from './level.js?v=11';
+import { InputManager } from './input.js?v=11';
+import { GameRenderer } from './renderer.js?v=11';
+import { EventManager } from './events.js?v=11';
+import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 
@@ -493,7 +493,10 @@ class CoreDelverGame {
       sfx.unlock();
       if (this.mode === 'playing') {
         this.showMap = !this.showMap;
-        if (this.showMap) this.advanceTutorial('map');
+        if (this.showMap) {
+          $('biome-banner')?.classList.add('hidden');
+          this.advanceTutorial('map');
+        }
         this.updateTutorialUI();
         this.updateQuestHUD();
         sfx.rockClink();
@@ -1133,16 +1136,18 @@ class CoreDelverGame {
     this.canvas.height = Math.floor(this.viewH * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Smart camera zoom: ideal sightlines across desktop, iPad, phone landscape & portrait
+    // Smart camera zoom: ideal sightlines across desktop, iPad, iPhone portrait & landscape
     const minDim = Math.min(this.viewW, this.viewH);
-    if (this.viewW < 520) {
-      this.cam.zoom = 0.72; // phone portrait shows comfortable room horizontally
-    } else if (minDim < 500) {
-      this.cam.zoom = 0.8; // phone landscape
+    if (this.viewW < 460) {
+      this.cam.zoom = 0.64; // iPhone portrait: generous horizontal room
+    } else if (this.viewW < 560) {
+      this.cam.zoom = 0.7; // larger phone portrait
+    } else if (minDim < 460) {
+      this.cam.zoom = 0.68; // iPhone landscape: crisp vertical & horizontal visibility
     } else if (this.viewW < 1050) {
-      this.cam.zoom = 0.96; // iPad / compact laptop
+      this.cam.zoom = 0.94; // iPad / compact laptop
     } else {
-      this.cam.zoom = 1.08; // desktop crispness
+      this.cam.zoom = 1.06; // desktop crispness
     }
   }
 
@@ -1209,7 +1214,10 @@ class CoreDelverGame {
     }
     if (this.input.consumeMap()) {
       this.showMap = !this.showMap;
-      if (this.showMap) this.advanceTutorial('map');
+      if (this.showMap) {
+        $('biome-banner')?.classList.add('hidden');
+        this.advanceTutorial('map');
+      }
       this.updateTutorialUI();
       this.updateQuestHUD();
       sfx.rockClink();
@@ -2992,6 +3000,10 @@ class CoreDelverGame {
     const eq = $('qi-elixir-cnt'); if (eq) eq.textContent = this.elixirs;
     const bq = $('qi-bomb-cnt'); if (bq) bq.textContent = this.bombs;
     const tq = $('qi-torch-cnt'); if (tq) tq.textContent = this.torches;
+    $('qi-potion')?.classList.toggle('empty', this.potions <= 0);
+    $('qi-elixir')?.classList.toggle('empty', this.elixirs <= 0);
+    $('qi-bomb')?.classList.toggle('empty', this.bombs <= 0);
+    $('qi-torch')?.classList.toggle('empty', this.torches <= 0);
 
     const evHud = $('event-hud');
     if (evHud && this.events?.active) {
@@ -3185,7 +3197,8 @@ class CoreDelverGame {
     const step = TUTORIAL_STEPS[this.tutorialStep];
     pill.classList.remove('hidden');
     const txt = $('tutorial-text');
-    if (txt) txt.textContent = `[${this.tutorialStep + 1}/${TUTORIAL_STEPS.length}] ${step.text}`;
+    const msg = this.touchEnabled && step.touchText ? step.touchText : step.text;
+    if (txt) txt.textContent = `${this.tutorialStep + 1}/${TUTORIAL_STEPS.length} • ${msg}`;
   }
 
   usePotion() {
