@@ -1,4 +1,4 @@
-import { T, TILE, isSolidTile } from './config.js?v=7';
+import { T, TILE, isSolidTile } from './config.js?v=9';
 
 export const EVENT_DEFS = {
   gold_rush: {
@@ -113,7 +113,8 @@ export class EventManager {
       tickTimer: 0.4,
     };
     this.cooldown = 24 + Math.random() * 14;
-    game.showEventBanner(def);
+    if (game.queueBanner) game.queueBanner('event', def);
+    else game.showEventBanner(def);
 
     if (id === 'supply_drop') {
       this.spawnSupplyCrate(game);
@@ -331,10 +332,18 @@ export class EventManager {
         p.hp = Math.min(p.maxHp, p.hp + 25);
         p.overdriveTimer = 4.5;
         game.gold += 35;
+        let bonusTxt = '';
+        if ((game.potions || 0) < 5) {
+          game.potions = (game.potions || 0) + 1;
+          bonusTxt = ' +1 🧪';
+        } else if ((game.bombs || 0) < 8) {
+          game.bombs = (game.bombs || 0) + 1;
+          bonusTxt = ' +1 🧨';
+        }
         game.sfx.supplyOpen();
         game.particles.burst(s.x, s.y, 20, '#73e08f', 210, 0.6, 5, 220);
         game.particles.ring(s.x, s.y, '#ffe675', 62, 0.45, 4);
-        game.toast('📦 SUPPLY DROP: +25 HP, +35g & 4.5s OVERDRIVE!');
+        game.toast(`📦 SUPPLY DROP: +25 HP, +35g${bonusTxt} & OVERDRIVE!`);
         this.supplyCrates.splice(i, 1);
       }
     }

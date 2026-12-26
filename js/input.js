@@ -11,6 +11,11 @@ export class InputManager {
     this.weaponSelectQueued = null;
     this.weaponCycleQueued = 0;
     this.pauseQueued = false;
+    this.potionQueued = false;
+    this.bombQueued = false;
+    this.torchQueued = false;
+    this.mapQueued = false;
+    this.codexQueued = false;
     this.pointerAttack = false;
     this.enabled = true;
     this.touchCapable = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -86,7 +91,7 @@ export class InputManager {
     const onKeyDown = (e) => {
       unlock();
       const code = e.code;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(code)) {
         e.preventDefault();
       }
       if (!this.keys.has(code)) {
@@ -100,6 +105,11 @@ export class InputManager {
         if (code === 'KeyK' || code === 'KeyX' || code === 'ShiftLeft' || code === 'ShiftRight') this.dashQueued = true;
         if (code === 'KeyF' || code === 'Enter') this.interactQueued = true;
         if (code === 'KeyP' || code === 'Escape') this.pauseQueued = true;
+        if (code === 'KeyH') this.potionQueued = true;
+        if (code === 'KeyG') this.bombQueued = true;
+        if (code === 'KeyT') this.torchQueued = true;
+        if (code === 'KeyM') this.mapQueued = true;
+        if (code === 'KeyB' || code === 'Tab') this.codexQueued = true;
         if (code === 'KeyQ') this.weaponCycleQueued = -1;
         if (code === 'KeyE') this.weaponCycleQueued = 1;
         if (code.startsWith('Digit')) {
@@ -350,6 +360,31 @@ export class InputManager {
   consumePause() {
     const v = this.pauseQueued;
     this.pauseQueued = false;
+    return v;
+  }
+  consumePotion() {
+    const v = this.potionQueued;
+    this.potionQueued = false;
+    return v;
+  }
+  consumeBomb() {
+    const v = this.bombQueued;
+    this.bombQueued = false;
+    return v;
+  }
+  consumeTorch() {
+    const v = this.torchQueued;
+    this.torchQueued = false;
+    return v;
+  }
+  consumeMap() {
+    const v = this.mapQueued;
+    this.mapQueued = false;
+    return v;
+  }
+  consumeCodex() {
+    const v = this.codexQueued;
+    this.codexQueued = false;
     return v;
   }
   consumeWeaponSelect() {

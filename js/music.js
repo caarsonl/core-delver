@@ -1,0 +1,120 @@
+// Procedural 16-bit chiptune BGM sequencer switching mood cleanly per biome!
+const PATTERNS = {
+  surface: {
+    tempo: 132,
+    lead: [523, 659, 784, 659, 880, 784, 659, 587, 523, 587, 659, 523, 440, 523, 587, 0],
+    bass: [262, 0, 262, 0, 220, 0, 220, 0, 175, 0, 175, 0, 196, 0, 196, 0],
+    wave: 'triangle',
+    vol: 0.042,
+  },
+  caverns: {
+    tempo: 104,
+    lead: [330, 0, 392, 440, 392, 0, 330, 294, 262, 0, 330, 392, 330, 294, 247, 0],
+    bass: [110, 0, 110, 0, 131, 0, 131, 0, 98, 0, 98, 0, 82, 0, 82, 0],
+    wave: 'square',
+    vol: 0.022,
+  },
+  crystal: {
+    tempo: 112,
+    lead: [587, 698, 880, 1046, 880, 698, 587, 0, 659, 784, 988, 1175, 988, 784, 659, 0],
+    bass: [147, 0, 220, 0, 175, 0, 220, 0, 165, 0, 247, 0, 196, 0, 247, 0],
+    wave: 'sine',
+    vol: 0.036,
+  },
+  mantle: {
+    tempo: 122,
+    lead: [220, 233, 220, 0, 262, 233, 220, 196, 220, 0, 294, 262, 233, 220, 196, 0],
+    bass: [110, 110, 0, 110, 98, 98, 0, 98, 87, 87, 0, 87, 82, 0, 110, 0],
+    wave: 'sawtooth',
+    vol: 0.02,
+  },
+  core: {
+    tempo: 144,
+    lead: [294, 0, 349, 440, 466, 440, 349, 294, 330, 0, 392, 466, 523, 466, 392, 330],
+    bass: [147, 147, 147, 0, 117, 117, 117, 0, 131, 131, 131, 0, 110, 110, 147, 0],
+    wave: 'square',
+    vol: 0.026,
+  },
+};
+
+class MusicEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+    this.step = 0;
+    this.timer = null;
+    this.biomeId = 'surface';
+    this.playing = false;
+  }
+
+  attachAudioContext(ctx) {
+    this.ctx = ctx;
+  }
+
+  setEnabled(on) {
+    this.enabled = !!on;
+    if (!this.enabled) {
+      this.stop();
+    } else if (this.playing) {
+      this.startLoop();
+    }
+  }
+
+  setBiome(biomeId, active) {
+    const changed = biomeId !== this.biomeId;
+    this.biomeId = PATTERNS[biomeId] ? biomeId : 'surface';
+    this.playing = active;
+    if (!active || !this.enabled) {
+      this.stop();
+    } else if (!this.timer || changed) {
+      this.startLoop();
+    }
+  }
+
+  startLoop() {
+    this.stop();
+    if (!this.enabled || !this.playing) return;
+    const pat = PATTERNS[this.biomeId] || PATTERNS.surface;
+    const intervalMs = Math.round((60 / pat.tempo / 2) * 1000);
+    this.timer = setInterval(() => this.tick(), intervalMs);
+  }
+
+  stop() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+
+  tick() {
+    if (!this.enabled || !this.playing || !this.ctx || this.ctx.state !== 'running') return;
+    const pat = PATTERNS[this.biomeId] || PATTERNS.surface;
+    const idx = this.step % pat.lead.length;
+    this.step++;
+    const leadF = pat.lead[idx];
+    const bassF = pat.bass[idx];
+    const now = this.ctx.currentTime;
+    if (leadF > 0) this.note(leadF, 0.16, pat.wave, pat.vol, now);
+    if (bassF > 0) this.note(bassF, 0.18, 'triangle', pat.vol * 1.15, now);
+  }
+
+  note(freq, dur, type, vol, start) {
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.value = type === 'sawtooth' || type === 'square' ? 1400 : 3200;
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    g.gain.setValueAtTime(0.001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+    osc.connect(flt);
+    flt.connect(g);
+    g.connect(this.ctx.destination);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+  }
+}
+
+export const music = new MusicEngine();

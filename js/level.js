@@ -1,4 +1,4 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=7';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=9';
 
 export function buildWorld() {
   const tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);
@@ -436,6 +436,142 @@ export function buildWorld() {
   // BOSS: CORE GOLEM!
   addEnemy('boss_core_golem', 'core_golem', 56, CORE_ROW + 1, 19, 65);
 
+  // ==================== FIX: RE-STAMP ALL 13 SHAFT LADDERS TO CHAMBER FLOORS ====================
+  // Earlier carve() calls for lower chambers overwrote the lower half of shaft ladders with AIR.
+  // Re-applying them AFTER all carving ensures every ladder runs unbroken down to the floor!
+  const allLadders = [
+    [42, 10, 24],  // Surface -> First Hall
+    [55, 24, 38],  // First Hall -> Great Roots Hall
+    [19, 38, 49],  // Great Roots -> West Alcove
+    [61, 38, 49],  // Great Roots -> East Blaster/Anvil
+    [29, 49, 60],  // West Corridor -> Twin Shafts
+    [49, 60, 72],  // Twin Shafts -> Crystal Entry Vault
+    [25, 72, 83],  // Crystal Vault -> Split Cavern West
+    [60, 72, 83],  // Crystal Vault -> Split Cavern East
+    [41, 83, 95],  // Split Cavern -> Deep Quartz Descent
+    [34, 95, 108], // Quartz Descent -> Basalt Overlook
+    [59, 108, 118],// Basalt Overlook -> Magma Crossing (island safe edge)
+    [13, 119, 133],// Magma Crossing -> Obsidian Foundry
+    [42, 133, CORE_ROW + 1], // Core Gate -> Molten Core Arena floor
+  ];
+  for (const [c, r0, r1] of allLadders) {
+    for (let r = r0; r <= r1; r++) {
+      if (get(c, r) === T.AIR || get(c, r) === T.WOOD_PLAT || get(c, r) === T.GRASS) {
+        set(c, r, T.LADDER);
+      }
+    }
+  }
+
+  // ==================== 6. ADVENTURE 2.0 WORLD OBJECTS ====================
+  const npcs = [
+    { id: 'barnaby', x: 24.5 * TILE, y: 10 * TILE, facing: 1, talked: false },
+    { id: 'vera', x: 44.5 * TILE, y: 39 * TILE, facing: -1, talked: false },
+    { id: 'orin', x: 46.5 * TILE, y: 73 * TILE, facing: -1, talked: false },
+  ];
+
+  const loreTablets = [
+    { id: 'lore_1', x: 35.5 * TILE, y: 22 * TILE, read: false },
+    { id: 'lore_2', x: 55.5 * TILE, y: 35 * TILE, read: false },
+    { id: 'lore_3', x: 25.5 * TILE, y: 70 * TILE, read: false },
+    { id: 'lore_4', x: 24.5 * TILE, y: 106 * TILE, read: false },
+    { id: 'lore_5', x: 49.5 * TILE, y: 127 * TILE, read: false },
+  ];
+
+  const crates = [
+    { id: 'cr_1', c: 38, r: 24, kind: 'crate' },
+    { id: 'cr_2', c: 50, r: 21, kind: 'pot' },
+    { id: 'cr_3', c: 59, r: 24, kind: 'crate' },
+    { id: 'cr_4', c: 21, r: 38, kind: 'crate' },
+    { id: 'cr_5', c: 52, r: 34, kind: 'pot' },
+    { id: 'cr_6', c: 66, r: 49, kind: 'crate' },
+    { id: 'cr_7', c: 25, r: 60, kind: 'pot' },
+    { id: 'cr_8', c: 28, r: 72, kind: 'crate' },
+    { id: 'cr_9', c: 66, r: 83, kind: 'pot' },
+    { id: 'cr_10', c: 30, r: 95, kind: 'crate' },
+    { id: 'cr_11', c: 26, r: 108, kind: 'pot' },
+    { id: 'cr_12', c: 21, r: 133, kind: 'crate' },
+    { id: 'cr_13', c: 22, r: CORE_ROW + 1, kind: 'pot' },
+    { id: 'cr_14', c: 62, r: CORE_ROW + 1, kind: 'crate' },
+  ].map((cr) => ({
+    id: cr.id,
+    kind: cr.kind,
+    x: (cr.c + 0.5) * TILE,
+    y: (cr.r + 1) * TILE,
+    broken: false,
+  }));
+
+  const mushrooms = [
+    { x: 29.5 * TILE, y: 39 * TILE, power: -820, squash: 0, color: '#e65573' },
+    { x: 63.5 * TILE, y: 39 * TILE, power: -820, squash: 0, color: '#e65573' },
+    { x: 28.5 * TILE, y: 84 * TILE, power: -880, squash: 0, color: '#4ed2f5' },
+    { x: 54.5 * TILE, y: 84 * TILE, power: -860, squash: 0, color: '#4ed2f5' },
+    { x: 20.5 * TILE, y: 117 * TILE, power: -840, squash: 0, color: '#ff8a2b' },
+    { x: 54.5 * TILE, y: 116 * TILE, power: -840, squash: 0, color: '#ff8a2b' },
+    { x: 19.5 * TILE, y: (CORE_ROW + 2) * TILE, power: -900, squash: 0, color: '#ffbe3b' },
+    { x: 65.5 * TILE, y: (CORE_ROW + 2) * TILE, power: -900, squash: 0, color: '#ffbe3b' },
+  ];
+
+  const movingPlats = [
+    { id: 'mp_cav', x: 35 * TILE, y: 55.5 * TILE, w: 96, h: 14, minX: 30 * TILE, maxX: 46 * TILE, minY: 55.5 * TILE, maxY: 55.5 * TILE, vx: 68, vy: 0, dir: 1 },
+    { id: 'mp_cry', x: 51 * TILE, y: 80.5 * TILE, w: 96, h: 14, minX: 48 * TILE, maxX: 61 * TILE, minY: 80.5 * TILE, maxY: 80.5 * TILE, vx: 82, vy: 0, dir: 1 },
+    { id: 'mp_man', x: 58 * TILE, y: 117 * TILE, w: 96, h: 14, minX: 56 * TILE, maxX: 63 * TILE, minY: 117 * TILE, maxY: 117 * TILE, vx: 72, vy: 0, dir: 1 },
+    { id: 'mp_core', x: 40 * TILE, y: 148 * TILE, w: 110, h: 14, minX: 30 * TILE, maxX: 51 * TILE, minY: 148 * TILE, maxY: 148 * TILE, vx: 94, vy: 0, dir: 1 },
+  ];
+
+  const crumbleBridges = [
+    // Over spikes in Twin Shafts
+    { c: 38, r: 58 }, { c: 39, r: 58 }, { c: 40, r: 58 },
+    // Over lava river gaps in Magma Crossing
+    { c: 25, r: 117 }, { c: 26, r: 117 }, { c: 27, r: 117 },
+    { c: 37, r: 117 }, { c: 38, r: 117 }, { c: 39, r: 117 },
+    { c: 48, r: 117 }, { c: 49, r: 117 },
+  ].map((b, idx) => ({
+    id: `cb_${idx}`,
+    x: b.c * TILE,
+    y: b.r * TILE,
+    w: TILE,
+    h: 14,
+    state: 'solid', // solid | shake | gone
+    timer: 0,
+  }));
+
+  const elevators = [
+    { id: 'surface_camp', x: 34.5 * TILE, y: 10 * TILE, label: 'Surface Camp', depth: 0 },
+    { id: 'cp_caverns', x: 37.5 * TILE, y: 39 * TILE, label: 'Upper Caverns', depth: 420 },
+    { id: 'cp_crystal', x: 39.5 * TILE, y: 73 * TILE, label: 'Crystal Grotto', depth: 1180 },
+    { id: 'cp_mantle', x: 33.5 * TILE, y: 109 * TILE, label: 'Volcanic Mantle', depth: 1960 },
+    { id: 'cp_preboss', x: 37.5 * TILE, y: 134 * TILE, label: 'Core Gate', depth: 2480 },
+  ];
+
+  const signs = [
+    { x: 42.5 * TILE, y: 39 * TILE, label: '350m', sub: 'CAVERNS' },
+    { x: 44.5 * TILE, y: 73 * TILE, label: '950m', sub: 'GROTTO' },
+    { x: 39.5 * TILE, y: 109 * TILE, label: '1650m', sub: 'MANTLE' },
+    { x: 43.5 * TILE, y: 134 * TILE, label: '2450m', sub: 'CORE' },
+  ];
+
+  const drips = [
+    { x: 33 * TILE, y: 19 * TILE, color: '#78b8d6', period: 2.2, timer: 0.4 },
+    { x: 47 * TILE, y: 19 * TILE, color: '#78b8d6', period: 2.8, timer: 1.1 },
+    { x: 26 * TILE, y: 32 * TILE, color: '#78b8d6', period: 2.4, timer: 0.8 },
+    { x: 52 * TILE, y: 32 * TILE, color: '#78b8d6', period: 3.0, timer: 1.6 },
+    { x: 32 * TILE, y: 66 * TILE, color: '#63e2ff', period: 1.9, timer: 0.5 },
+    { x: 54 * TILE, y: 66 * TILE, color: '#63e2ff', period: 2.5, timer: 1.3 },
+    { x: 28 * TILE, y: 111 * TILE, color: '#ff8a2b', period: 1.8, timer: 0.3 },
+    { x: 48 * TILE, y: 111 * TILE, color: '#ff8a2b', period: 2.2, timer: 1.2 },
+    { x: 30 * TILE, y: 146 * TILE, color: '#ffaa3b', period: 2.0, timer: 0.7 },
+    { x: 56 * TILE, y: 146 * TILE, color: '#ffaa3b', period: 2.4, timer: 1.4 },
+  ];
+
+  const butterflies = Array.from({ length: 7 }, (_, i) => ({
+    x: (16 + i * 6.5) * TILE,
+    y: (6.2 + (i % 3) * 0.9) * TILE,
+    baseY: (6.2 + (i % 3) * 0.9) * TILE,
+    vx: (i % 2 === 0 ? 1 : -1) * (18 + (i % 3) * 8),
+    ph: i * 1.3,
+    color: i % 3 === 0 ? '#ffe875' : i % 3 === 1 ? '#7beaff' : '#ffa1c9',
+  }));
+
   return {
     cols: WORLD_COLS,
     rows: WORLD_ROWS,
@@ -448,6 +584,16 @@ export function buildWorld() {
     items,
     enemies,
     props,
+    npcs,
+    loreTablets,
+    crates,
+    mushrooms,
+    movingPlats,
+    crumbleBridges,
+    elevators,
+    signs,
+    drips,
+    butterflies,
     coreShardSpot: { x: 42.5 * TILE, y: (CORE_ROW + 0.2) * TILE },
     arenaBounds: { minX: 18 * TILE, maxX: 66 * TILE, minY: 146 * TILE, maxY: (CORE_ROW + 3) * TILE },
   };

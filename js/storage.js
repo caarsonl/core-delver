@@ -94,6 +94,30 @@ export function createEmptySave() {
     activatedCheckpoints: ['surface_camp'],
     collectedItems: [],
     brokenTiles: [],
+    // Core Delver 2.0 Adventure progression
+    xp: 0,
+    level: 1,
+    potions: 2,
+    bombs: 3,
+    torches: 5,
+    completedQuests: [],
+    achievements: [],
+    loreFound: [],
+    talkedNpcs: [],
+    brokenCrates: [],
+    blocksMined: 0,
+    crits: 0,
+    parries: 0,
+    maxCombo: 0,
+    potionsUsed: 0,
+    torchesPlaced: 0,
+    bombsUsed: 0,
+    visitedBiomes: ['surface'],
+    tutorialDone: false,
+    introSeen: false,
+    placedTorches: [],
+    coreCollected: false,
+    hintedRelic: null,
   };
 }
 
@@ -119,11 +143,20 @@ export function importSavesJSON(text) {
 }
 
 export function loadPrefs() {
+  const defaults = {
+    muted: false,
+    music: true,
+    sfx: true,
+    shake: true,
+    difficulty: 'hard',
+    peacefulMode: false,
+    touchMode: null,
+  };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
-    return raw ? JSON.parse(raw) : { muted: false, touchMode: null };
+    return raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
   } catch {
-    return { muted: false, touchMode: null };
+    return defaults;
   }
 }
 

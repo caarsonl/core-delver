@@ -251,6 +251,67 @@ class SoundEngine {
   dodge() {
     this.playTone(760, 0.07, 'sine', 0.07, 220);
   }
+
+  boing() {
+    this.playTone(220, 0.24, 'sine', 0.14, 380);
+    this.playTone(330, 0.18, 'triangle', 0.09, 260, 0.04);
+  }
+
+  levelUp() {
+    [440, 554, 659, 880, 1108].forEach((f, i) => {
+      this.playTone(f, 0.22, 'triangle', 0.12, 0, i * 0.075);
+    });
+  }
+
+  parry() {
+    this.playTone(1180, 0.14, 'triangle', 0.14, 420);
+    this.playNoise(0.06, 0.12, 3200);
+  }
+
+  crit() {
+    this.playTone(587, 0.1, 'square', 0.09, 340);
+    this.playTone(880, 0.14, 'triangle', 0.1, 220, 0.04);
+  }
+
+  potion() {
+    [480, 600, 760, 960].forEach((f, i) => this.playTone(f, 0.12, 'sine', 0.09, 0, i * 0.05));
+  }
+
+  torch() {
+    this.playNoise(0.1, 0.07, 1500);
+    this.playTone(320, 0.09, 'triangle', 0.06, 120);
+  }
+
+  crumble() {
+    this.playNoise(0.18, 0.12, 480);
+    this.playTone(130, 0.16, 'square', 0.06, -60);
+  }
+
+  warp() {
+    [330, 494, 659, 988, 1318].forEach((f, i) => this.playTone(f, 0.2, 'sine', 0.1, 120, i * 0.055));
+  }
+
+  questDone() {
+    [523, 659, 784, 1046, 1318].forEach((f, i) => this.playTone(f, 0.22, 'triangle', 0.11, 0, i * 0.07));
+  }
+
+  achievement() {
+    [659, 880, 1046, 1318].forEach((f, i) => this.playTone(f, 0.2, 'square', 0.06, 0, i * 0.07));
+  }
+
+  groundPound() {
+    this.playNoise(0.26, 0.22, 260);
+    this.playTone(110, 0.25, 'sawtooth', 0.18, -75);
+  }
+
+  dialog() {
+    this.playTone(480 + Math.random() * 140, 0.05, 'square', 0.04, 40);
+  }
+
+  wallJump() {
+    this.playTone(280, 0.12, 'triangle', 0.1, 210);
+    this.playNoise(0.05, 0.06, 1100);
+  }
 }
 
 export const sfx = new SoundEngine();

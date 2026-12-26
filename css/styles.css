@@ -1017,3 +1017,256 @@ kbd {
   box-shadow: 0 0 0 2px #0a0b0f;
 }
 
+/* ==================== CORE DELVER 2.0 OVERHAUL UI ==================== */
+.xp-row { margin-top: 1px; }
+.lvl-badge {
+  font-family: var(--font-display);
+  font-size: 6.5px;
+  color: #a8e6ff;
+  min-width: 30px;
+  text-shadow: 1px 1px 0 #000;
+}
+.xp-meter { height: 7px; border-color: #36506e; }
+.xp-fill { background: linear-gradient(to right, #3fa9f5, #84f0ff); }
+
+/* Tutorial Hint Pill */
+.tutorial-pill {
+  position: fixed;
+  top: calc(76px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  background: rgba(18, 22, 34, 0.94);
+  border: 2px solid var(--accent-crystal);
+  box-shadow: var(--pixel-shadow);
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #d6f7ff;
+  z-index: 15;
+  pointer-events: auto;
+  max-width: min(560px, 90vw);
+}
+.tut-skip-btn {
+  background: #2a3147;
+  border: 1px solid #6c7791;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 8px;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+.tut-skip-btn:hover { background: #3f4866; }
+
+/* Quest Tracker Pill */
+.quest-pill {
+  position: fixed;
+  top: calc(76px + var(--safe-top));
+  right: calc(12px + var(--safe-right));
+  padding: 6px 10px;
+  background: rgba(20, 22, 32, 0.9);
+  border: 2px solid var(--border-gold);
+  color: #ffe59e;
+  font-family: var(--font-body);
+  font-size: 9px;
+  font-weight: 700;
+  box-shadow: var(--pixel-shadow);
+  z-index: 12;
+  pointer-events: none;
+}
+
+/* Quick-Item & Tools Bar */
+.quick-item-bar {
+  position: fixed;
+  left: calc(12px + var(--safe-left));
+  bottom: calc(12px + var(--safe-bottom));
+  display: flex;
+  gap: 5px;
+  padding: 5px;
+  background: rgba(16, 18, 26, 0.92);
+  border: 2px solid #595f7a;
+  box-shadow: var(--pixel-shadow);
+  pointer-events: auto;
+  z-index: 15;
+}
+.qi-btn {
+  position: relative;
+  width: 42px;
+  height: 44px;
+  background: #222536;
+  border: 2px solid #44485c;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.qi-btn:hover { border-color: var(--accent-amber); background: #2f344c; }
+.qi-btn:active { transform: translateY(2px); }
+.qi-key {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-family: var(--font-display);
+  font-size: 6px;
+  color: var(--ink-muted);
+}
+.qi-ico { font-size: 16px; line-height: 1; }
+.qi-cnt {
+  position: absolute;
+  bottom: 1px;
+  right: 3px;
+  font-family: var(--font-display);
+  font-size: 6.5px;
+  color: var(--accent-amber);
+  text-shadow: 1px 1px 0 #000;
+}
+
+/* Modal Tab Bars */
+.tab-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tab-btn {
+  flex: 1;
+  min-width: 72px;
+  padding: 8px 6px;
+  background: #141721;
+  border: 2px solid #44485c;
+  color: var(--ink-muted);
+  font-family: var(--font-display);
+  font-size: 7.5px;
+  cursor: pointer;
+}
+.tab-btn.active {
+  background: #3d2f16;
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+/* Story Intro / Dialog / Warp / Codex */
+.intro-card { text-align: left; }
+.intro-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(14px, 3.6vw, 20px);
+  color: var(--accent-amber);
+  text-shadow: 3px 3px 0 #0a0b0f;
+}
+.intro-story, .dialog-body {
+  background: #11131b;
+  border: 2px solid #3c4154;
+  padding: 12px 14px;
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.intro-story p, .dialog-body p { margin: 0; }
+.intro-tip { color: #73e08f !important; font-weight: 700; }
+
+.warp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.codex-body {
+  max-height: 52dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.codex-row {
+  background: #12141c;
+  border: 2px solid #3a3f54;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.codex-row.done { border-color: #6cc97e; background: #19261d; }
+.codex-row strong { font-family: var(--font-display); font-size: 8.5px; color: var(--ink); }
+.codex-row p { margin: 4px 0 0; font-family: var(--font-body); font-size: 9px; color: var(--ink-muted); line-height: 1.4; }
+.codex-meta {
+  font-family: var(--font-display);
+  font-size: 7.5px;
+  color: var(--accent-amber);
+  text-align: right;
+  white-space: nowrap;
+}
+.codex-meta small { font-family: var(--font-body); font-size: 8px; color: #a8e6ff; }
+
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 7px;
+}
+.trophy-chip {
+  background: #12141c;
+  border: 2px solid #333747;
+  padding: 7px 9px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.55;
+}
+.trophy-chip.got { border-color: var(--accent-amber); background: #2c2314; opacity: 1; }
+.trophy-chip span { font-size: 16px; }
+.trophy-chip strong { display: block; font-family: var(--font-display); font-size: 7.5px; color: var(--ink); }
+.trophy-chip small { display: block; font-family: var(--font-body); font-size: 8px; color: var(--ink-muted); margin-top: 2px; }
+
+.victory-badges-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.victory-rank {
+  display: inline-block;
+  padding: 6px 12px;
+  background: #3d2c12;
+  border: 2px solid var(--accent-amber);
+  color: #fff3a1;
+  font-family: var(--font-display);
+  font-size: 10px;
+  box-shadow: 0 0 0 2px #0a0b0f;
+}
+
+/* Compact Pause Grid for crisp fit at 1280x712 */
+#pause-screen .modal-card { gap: 9px; padding: 14px; }
+#pause-screen .pause-btn-grid { gap: 6px; }
+#pause-screen .btn-sm { padding: 7px 8px; font-size: 8px; }
+
+/* Touch-screen placement so Quick-Item Bar stays clear of D-Pad */
+body.touch-active .quick-item-bar {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(74px + var(--safe-bottom));
+}
+@media (max-width: 720px) {
+  .quest-pill { display: none; }
+  .tutorial-pill { top: calc(64px + var(--safe-top)); font-size: 8px; padding: 5px 8px; }
+  .qi-btn { width: 36px; height: 36px; }
+  .qi-ico { font-size: 14px; }
+}
+@media (max-width: 520px) and (orientation: portrait) {
+  body.touch-active .quick-item-bar { bottom: calc(222px + var(--safe-bottom)); }
+  body.touch-active .context-prompt { bottom: calc(272px + var(--safe-bottom)); }
+}
+
+

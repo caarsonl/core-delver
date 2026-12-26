@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
   <meta name="theme-color" content="#1e212a" />
-  <meta name="description" content="Core Delver — A handcrafted 2D action platformer taking you from the sunlit surface camp down through crystal grottos and volcanic caverns to the molten core of the Earth." />
-  <title>Core Delver — Journey to the Core</title>
+  <meta name="description" content="Core Delver 2.0 — A handcrafted 16-bit action platformer taking you from the sunlit surface camp down through crystal grottos and volcanic caverns to the molten core of the Earth." />
+  <title>Core Delver 2.0 — Journey to the Core</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=7" />
+  <link rel="stylesheet" href="css/styles.css?v=9" />
 </head>
 <body>
   <div id="game-shell">
@@ -25,7 +25,7 @@
     <!-- IN-GAME HUD -->
     <div id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-top">
-        <!-- Left: Vitals & Stamina/Energy -->
+        <!-- Left: Vitals, Energy & XP -->
         <div class="hud-card hud-vitals">
           <div class="bar-row">
             <span class="bar-icon heart-icon" aria-hidden="true">❤</span>
@@ -39,6 +39,12 @@
             <div class="meter energy-meter">
               <div id="hud-en-fill" class="meter-fill energy-fill" style="width:100%"></div>
               <span id="hud-en-text" class="meter-text">ENERGY</span>
+            </div>
+          </div>
+          <div class="bar-row xp-row">
+            <span id="hud-lvl-text" class="lvl-badge">LV 1</span>
+            <div class="meter xp-meter">
+              <div id="hud-xp-fill" class="meter-fill xp-fill" style="width:0%"></div>
             </div>
           </div>
         </div>
@@ -72,6 +78,34 @@
         </div>
       </div>
 
+      <!-- Tutorial Hint Pill -->
+      <div id="tutorial-pill" class="tutorial-pill hidden">
+        <span id="tutorial-text">[1/6] Move Left / Right with A/D</span>
+        <button id="btn-tut-skip" class="tut-skip-btn" type="button" title="Skip Tutorial" aria-label="Skip Tutorial">✕</button>
+      </div>
+
+      <!-- Active Quest Pill -->
+      <div id="quest-pill" class="quest-pill hidden">📜 Break Ground (0/3)</div>
+
+      <!-- Quick-Item & Tools Bar (Clickable/Tappable!) -->
+      <div id="quick-item-bar" class="quick-item-bar" aria-label="Quick Items">
+        <button id="qi-potion" class="qi-btn" type="button" title="Drink Healing Potion (H)">
+          <span class="qi-key">H</span><span class="qi-ico">🧪</span><span id="qi-potion-cnt" class="qi-cnt">2</span>
+        </button>
+        <button id="qi-bomb" class="qi-btn" type="button" title="Throw TNT Dynamite (G)">
+          <span class="qi-key">G</span><span class="qi-ico">🧨</span><span id="qi-bomb-cnt" class="qi-cnt">3</span>
+        </button>
+        <button id="qi-torch" class="qi-btn" type="button" title="Place Torch (T)">
+          <span class="qi-key">T</span><span class="qi-ico">🕯</span><span id="qi-torch-cnt" class="qi-cnt">5</span>
+        </button>
+        <button id="qi-map" class="qi-btn" type="button" title="Toggle Radar Map (M)">
+          <span class="qi-key">M</span><span class="qi-ico">🗺</span>
+        </button>
+        <button id="qi-codex" class="qi-btn" type="button" title="Expedition Codex (B)">
+          <span class="qi-key">B</span><span class="qi-ico">📖</span>
+        </button>
+      </div>
+
       <!-- Weapon Quick Bar -->
       <div id="weapon-bar" class="weapon-bar" role="toolbar" aria-label="Weapons"></div>
 
@@ -89,7 +123,7 @@
       <!-- Contextual Interaction Prompt -->
       <button id="context-prompt" class="context-prompt hidden" type="button"></button>
 
-      <!-- Biome Banner -->
+      <!-- Biome / Special Event Banner -->
       <div id="biome-banner" class="biome-banner hidden">
         <span class="banner-depth" id="banner-depth"></span>
         <h2 id="banner-title"></h2>
@@ -105,7 +139,7 @@
         </div>
       </div>
 
-      <!-- Overdrive Buff Pill -->
+      <!-- Overdrive / Combo Buff Pill -->
       <div id="buff-hud" class="buff-hud hidden">⚡ OVERDRIVE</div>
     </div>
 
@@ -145,9 +179,9 @@
             <img src="assets/sprites/player_portrait.png" alt="Core Delver Explorer" class="hero-portrait" draggable="false" />
           </div>
           <div class="hero-titles">
-            <p class="eyebrow">EXPEDITION TO 3,000m</p>
+            <p class="eyebrow">EXPEDITION 2.0 • 3,000m</p>
             <h1 class="game-title">CORE DELVER</h1>
-            <p class="subtitle">Dig deep, collect relics, forge stronger weapons, and confront the Molten Core.</p>
+            <p class="subtitle">Quests, NPCs, secret lore, warp elevators, TNT, parries &amp; 5 living strata.</p>
           </div>
         </div>
 
@@ -181,7 +215,75 @@
               <span>Peaceful</span>
             </label>
           </div>
-          <span class="version-tag">v1.3 • Desktop / iPad / Phone</span>
+          <span class="version-tag">v2.0 • Desktop / iPad / Phone</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- STORY INTRO BRIEFING MODAL -->
+    <div id="intro-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card intro-card">
+        <p class="eyebrow">SURFACE CAMP BRIEFING</p>
+        <h2 class="intro-title">DESCENT TO THE CORE</h2>
+        <div class="intro-story">
+          <p>Strange harmonic pulses are rising from <strong>3,000 meters</strong> below the old mine shaft. Our geologists spotted glowing quartz vaults, ancient brick arches, and a blazing altar guarding the <strong>Earth Core Shard</strong>.</p>
+          <p>Talk to <strong>Old Barnaby</strong> at camp, smash crates &amp; ore veins for Gold, place <strong>Torches [T]</strong> in the dark, and discover all <strong>8 Ancient Relics</strong> and <strong>5 Lore Tablets</strong>.</p>
+          <p class="intro-tip">Tip: You can fight with <strong>Crits, Parries &amp; TNT [G]</strong> — OR slip past the guardian using Dash &amp; Peaceful Mode!</p>
+        </div>
+        <div class="modal-buttons single-row">
+          <button id="btn-intro-start" class="btn btn-primary" type="button">BEGIN DESCENT ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- NPC / LORE DIALOG MODAL -->
+    <div id="dialog-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2 id="dialog-title">OLD BARNABY</h2>
+            <p id="dialog-sub" class="modal-sub">Base Camp Foreman</p>
+          </div>
+          <button id="btn-dialog-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="dialog-body" class="dialog-body"></div>
+        <div class="modal-buttons single-row">
+          <button id="btn-dialog-ok" class="btn btn-primary btn-sm" type="button">GOT IT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- WARP ELEVATOR MODAL -->
+    <div id="warp-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <div>
+            <h2>🌀 WARP ELEVATOR</h2>
+            <p class="modal-sub">Fast-travel between discovered strata checkpoints</p>
+          </div>
+          <button id="btn-warp-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="warp-list" class="warp-list"></div>
+      </div>
+    </div>
+
+    <!-- EXPEDITION CODEX / BESTIARY MODAL -->
+    <div id="codex-screen" class="overlay modal-overlay hidden">
+      <div class="modal-card modal-wide">
+        <div class="modal-header">
+          <h2>📖 EXPEDITION CODEX</h2>
+          <button id="btn-codex-close" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" type="button" data-codex-tab="quests">QUESTS</button>
+          <button class="tab-btn" type="button" data-codex-tab="bestiary">BESTIARY</button>
+          <button class="tab-btn" type="button" data-codex-tab="relics">RELICS</button>
+          <button class="tab-btn" type="button" data-codex-tab="lore">LORE</button>
+          <button class="tab-btn" type="button" data-codex-tab="trophies">TROPHIES</button>
+        </div>
+        <div id="codex-body" class="codex-body"></div>
+        <div class="modal-buttons single-row">
+          <button id="btn-codex-ok" class="btn btn-primary btn-sm" type="button">CLOSE</button>
         </div>
       </div>
     </div>
@@ -201,11 +303,16 @@
         <div class="modal-buttons pause-btn-grid">
           <button id="btn-resume" class="btn btn-primary btn-span-2" type="button">RESUME</button>
           <button id="btn-quick-save" class="btn btn-secondary btn-sm" type="button">SAVE NOW</button>
+          <button id="btn-open-codex-pause" class="btn btn-secondary btn-sm" type="button">📖 CODEX</button>
           <button id="btn-open-saves-pause" class="btn btn-secondary btn-sm" type="button">SAVE SLOTS</button>
-          <button id="btn-toggle-touch-pause" class="btn btn-ghost btn-sm" type="button">TOGGLE TOUCH PAD</button>
-          <button id="btn-toggle-peaceful-pause" class="btn btn-ghost btn-sm" type="button">PEACEFUL: OFF</button>
-          <button id="btn-diff-pause" class="btn btn-ghost btn-sm" type="button">DIFF: HARD</button>
           <button id="btn-return-surface" class="btn btn-ghost btn-sm" type="button">CHECKPOINT</button>
+          <button id="btn-toggle-music-pause" class="btn btn-ghost btn-sm" type="button">MUSIC: ON</button>
+          <button id="btn-toggle-sfx-pause" class="btn btn-ghost btn-sm" type="button">SFX: ON</button>
+          <button id="btn-toggle-shake-pause" class="btn btn-ghost btn-sm" type="button">SHAKE: ON</button>
+          <button id="btn-diff-pause" class="btn btn-ghost btn-sm" type="button">DIFF: HARD</button>
+          <button id="btn-toggle-peaceful-pause" class="btn btn-ghost btn-sm" type="button">PEACEFUL: OFF</button>
+          <button id="btn-toggle-touch-pause" class="btn btn-ghost btn-sm" type="button">TOUCH PAD</button>
+          <button id="btn-reset-tut-pause" class="btn btn-ghost btn-sm btn-span-2" type="button">RESET TUTORIAL HINTS</button>
           <button id="btn-quit-menu" class="btn btn-danger btn-span-2 btn-sm" type="button">MAIN MENU</button>
         </div>
       </div>
@@ -227,18 +334,22 @@
       </div>
     </div>
 
-    <!-- UPGRADE ANVIL MODAL -->
+    <!-- UPGRADE ANVIL & SUPPLIES SHOP MODAL -->
     <div id="anvil-screen" class="overlay modal-overlay hidden">
       <div class="modal-card modal-wide">
         <div class="modal-header">
           <div>
-            <h2>FIELD UPGRADE ANVIL</h2>
-            <p class="modal-sub">Forge your gear with collected Gold Nuggets</p>
+            <h2>⚒ FORGE &amp; SUPPLIES</h2>
+            <p class="modal-sub">Upgrade gear or stock up on potions, TNT &amp; torches</p>
           </div>
           <div class="anvil-gold-pill">
             <span class="res-dot gold-dot"></span>
             <span id="anvil-gold">0</span>
           </div>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" type="button" data-anvil-tab="upgrades">UPGRADES</button>
+          <button class="tab-btn" type="button" data-anvil-tab="supplies">SUPPLIES</button>
         </div>
         <div id="upgrade-list" class="upgrade-grid"></div>
         <div class="modal-buttons single-row">
@@ -256,28 +367,30 @@
         </div>
         <div class="guide-grid">
           <div class="guide-col">
-            <h3>KEYBOARD</h3>
+            <h3>MOVEMENT &amp; COMBAT</h3>
             <ul class="key-list">
-              <li><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> <span>Run</span></li>
-              <li><kbd>W</kbd> <kbd>Space</kbd> <kbd>↑</kbd> <span>Jump / Double Jump*</span></li>
+              <li><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd> <span>Run / Wall-Slide</span></li>
+              <li><kbd>W</kbd> <kbd>Space</kbd> <kbd>↑</kbd> <span>Jump / Wall-Jump / Double Jump*</span></li>
               <li><kbd>S</kbd> / <kbd>↓</kbd> <span>Climb Down / Drop</span></li>
-              <li><kbd>J</kbd> <kbd>Z</kbd> / Click <span>Attack / Mine</span></li>
+              <li><kbd>J</kbd> <kbd>Z</kbd> / Click <span>Attack / Mine / Parry Fireball!</span></li>
+              <li><kbd>↓</kbd> + <kbd>ATK</kbd> <span>Air Ground Pound</span></li>
               <li><kbd>K</kbd> <kbd>X</kbd> <kbd>Shift</kbd> <span>Dash / Ladder Slide &amp; Boost</span></li>
               <li><kbd>1</kbd>–<kbd>5</kbd> / <kbd>Q</kbd> <kbd>E</kbd> <span>Switch Weapon</span></li>
-              <li><kbd>F</kbd> / <kbd>Enter</kbd> <span>Open / Anvil</span></li>
-              <li><kbd>P</kbd> / <kbd>Esc</kbd> <span>Pause &amp; Save</span></li>
             </ul>
           </div>
           <div class="guide-col">
-            <h3>PHONE &amp; iPAD</h3>
-            <ul class="guide-tips">
-              <li>Touch buttons appear automatically on touch screens (toggle anytime in Menu/Pause).</li>
-              <li>Tap any weapon slot at the bottom center to swap weapons instantly.</li>
-              <li>Walk into chests, lanterns, and relics to collect or activate them automatically.</li>
-              <li>Landscape orientation gives the widest cavern view; Portrait also works smoothly!</li>
+            <h3>ADVENTURE TOOLS</h3>
+            <ul class="key-list">
+              <li><kbd>H</kbd> <span>Drink Healing Potion</span></li>
+              <li><kbd>G</kbd> <span>Throw TNT Dynamite</span></li>
+              <li><kbd>T</kbd> <span>Place Permanent Torch</span></li>
+              <li><kbd>M</kbd> <span>Toggle Expedition Radar Map</span></li>
+              <li><kbd>B</kbd> / <kbd>Tab</kbd> <span>Expedition Codex &amp; Quests</span></li>
+              <li><kbd>F</kbd> / <kbd>Enter</kbd> <span>NPC / Lore / Forge / Warp</span></li>
+              <li><kbd>P</kbd> / <kbd>Esc</kbd> <span>Pause &amp; Settings</span></li>
             </ul>
             <h3>STRATA</h3>
-            <p class="strata-note">Surface Camp (0m) → Upper Caverns (350m) → Crystal Grotto (950m) → Volcanic Mantle (1650m) → The Molten Core (2450m+)</p>
+            <p class="strata-note">Surface (0m) → Caverns (350m) → Crystal (950m) → Mantle (1650m) → Core (2450m+)</p>
           </div>
         </div>
         <div class="modal-buttons single-row">
@@ -305,7 +418,10 @@
         <img src="assets/sprites/player_portrait.png" alt="Victorious Delver" class="victory-portrait" draggable="false" />
         <p class="eyebrow">EARTH CORE SHARD RECOVERED</p>
         <h2 class="victory-title">CORE CONQUERED!</h2>
-        <div id="victory-badge" class="victory-badge hidden"></div>
+        <div class="victory-badges-row">
+          <div id="victory-rank" class="victory-rank">RANK S</div>
+          <div id="victory-badge" class="victory-badge hidden"></div>
+        </div>
         <p class="modal-sub">You braved every stratum from the sunlit surface to the heart of the planet.</p>
         <div id="victory-stats" class="stat-grid"></div>
         <div class="modal-buttons">
@@ -316,6 +432,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=7"></script>
+  <script type="module" src="js/main.js?v=9"></script>
 </body>
 </html>
