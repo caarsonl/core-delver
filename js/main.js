@@ -1,21 +1,21 @@
 import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
-  UPGRADES, getUpgradeCost, RELICS, ENEMY_STATS, DIFFICULTIES,
-} from './config.js?v=9';
-import { sfx } from './audio.js?v=9';
-import { music } from './music.js?v=9';
-import { loadSprites } from './sprites.js?v=9';
+  UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, DIFFICULTIES,
+} from './config.js?v=10';
+import { sfx } from './audio.js?v=10';
+import { music } from './music.js?v=10';
+import { loadSprites } from './sprites.js?v=10';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=9';
-import { ParticleSystem } from './particles.js?v=9';
-import { buildWorld } from './level.js?v=9';
-import { InputManager } from './input.js?v=9';
-import { GameRenderer } from './renderer.js?v=9';
-import { EventManager } from './events.js?v=9';
-import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=9';
+} from './storage.js?v=10';
+import { ParticleSystem } from './particles.js?v=10';
+import { buildWorld } from './level.js?v=10';
+import { InputManager } from './input.js?v=10';
+import { GameRenderer } from './renderer.js?v=10';
+import { EventManager } from './events.js?v=10';
+import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=10';
 
 const $ = (id) => document.getElementById(id);
 
@@ -159,13 +159,6 @@ class CoreDelverGame {
       }
     }
 
-    // Spawn enemies (skip boss if already defeated!)
-    this.enemies = [];
-    for (const sp of this.world.enemies) {
-      if (sp.kind === 'core_golem' && saveData.bossDefeated) continue;
-      this.enemies.push(this.createEnemy(sp));
-    }
-
     // Persistent progression
     this.gold = saveData.gold || 0;
     this.gems = saveData.gems || 0;
@@ -183,17 +176,24 @@ class CoreDelverGame {
       energy: saveData.upgrades?.energy || 0,
       boots: saveData.upgrades?.boots || 0,
       lamp: saveData.upgrades?.lamp || 0,
+      armor: saveData.upgrades?.armor || 0,
+      magnet: saveData.upgrades?.magnet || 0,
+      crit: saveData.upgrades?.crit || 0,
     };
     this.relics = Array.isArray(saveData.relics) ? [...saveData.relics] : [];
+    this.sigils = Array.isArray(saveData.sigils) ? [...saveData.sigils] : [];
+    this.ascension = saveData.ascension || 0;
     this.openedChests = Array.from(openedSet);
     this.activatedCheckpoints = Array.from(cpSet);
     this.collectedItems = Array.from(colSet);
     this.checkpointId = saveData.checkpointId || 'surface_camp';
 
-    // Core Delver 2.0 Adventure progression
+    // Core Delver 2.0 / 3.0 Adventure progression
     this.xp = saveData.xp || 0;
     this.level = Math.max(1, saveData.level || 1);
     this.potions = saveData.potions !== undefined ? saveData.potions : 2;
+    this.elixirs = saveData.elixirs !== undefined ? saveData.elixirs : 1;
+    this.elixirsUsed = saveData.elixirsUsed || 0;
     this.bombs = saveData.bombs !== undefined ? saveData.bombs : 3;
     this.torches = saveData.torches !== undefined ? saveData.torches : 5;
     this.completedQuests = Array.isArray(saveData.completedQuests) ? [...saveData.completedQuests] : [];
@@ -240,7 +240,7 @@ class CoreDelverGame {
       wallDir: 0,
       groundPounding: false,
       coyote: 0,
-      jumpsLeft: 1 + (this.upgrades.boots > 0 ? 1 : 0),
+      jumpsLeft: this.getMaxAirJumps(),
       dropThroughTimer: 0,
       dashTimer: 0,
       dashCd: 0,
@@ -268,10 +268,19 @@ class CoreDelverGame {
       stepTimer: 0,
       victoryTimer: 0,
       overdriveTimer: 0,
+      elixirTimer: 0,
     };
 
     if (saveData.coreCollected) {
       this.coreShard = { x: this.world.coreShardSpot.x, y: this.world.coreShardSpot.y, collected: true };
+    }
+
+    this.openSealGateIfReady();
+    // Refresh enemies with saved Ascension multiplier
+    this.enemies = [];
+    for (const sp of this.world.enemies) {
+      if (sp.kind === 'core_golem' && saveData.bossDefeated) continue;
+      this.enemies.push(this.createEnemy(sp));
     }
 
     this.currentBiomeId = getBiomeAtDepth(yToDepthMeters(this.player.y)).id;
@@ -281,6 +290,11 @@ class CoreDelverGame {
     this.updateHUD();
   }
 
+  getMaxAirJumps() {
+    const b = this.upgrades?.boots || 0;
+    return b >= 4 ? 2 : b > 0 ? 1 : 0;
+  }
+
   getDiffConfig() {
     return DIFFICULTIES[this.difficulty] || DIFFICULTIES.hard;
   }
@@ -288,14 +302,20 @@ class CoreDelverGame {
   createEnemy(sp) {
     const st = ENEMY_STATS[sp.kind];
     const diff = this.getDiffConfig();
-    const scaledHp = Math.round(st.hp * diff.hpMult);
-    const scaledDmg = Math.round(st.damage * diff.dmgMult);
+    const ascMult = 1 + (this.ascension || 0) * 0.28;
+    const scaledHp = Math.round(st.hp * diff.hpMult * ascMult);
+    const scaledDmg = Math.round(st.damage * diff.dmgMult * ascMult);
     const scaledSpd = Math.round(st.speed * diff.spdMult);
     return {
       id: sp.id,
       kind: sp.kind,
+      spriteKind: st.spriteKind || sp.kind,
+      scale: st.scale || 1.12,
+      tint: st.tint || null,
       name: st.name,
       boss: !!st.boss,
+      miniboss: !!st.miniboss,
+      sigil: st.sigil || null,
       summoned: !!sp.summoned,
       x: sp.x,
       y: sp.y,
@@ -355,6 +375,8 @@ class CoreDelverGame {
       equippedWeapon: this.player.equippedWeapon,
       upgrades: { ...this.upgrades },
       relics: [...this.relics],
+      sigils: [...this.sigils],
+      ascension: this.ascension || 0,
       openedChests: [...this.openedChests],
       activatedCheckpoints: [...this.activatedCheckpoints],
       collectedItems: [...this.collectedItems],
@@ -362,6 +384,8 @@ class CoreDelverGame {
       xp: this.xp,
       level: this.level,
       potions: this.potions,
+      elixirs: this.elixirs,
+      elixirsUsed: this.elixirsUsed,
       bombs: this.bombs,
       torches: this.torches,
       completedQuests: [...this.completedQuests],
@@ -433,6 +457,7 @@ class CoreDelverGame {
       this.prefs.peacefulMode = this.peacefulMode;
       savePrefs(this.prefs);
       this.syncPeacefulUI();
+      this.openSealGateIfReady();
     });
 
     // HUD buttons
@@ -461,6 +486,7 @@ class CoreDelverGame {
 
     // Quick-Item Bar (clickable/tappable for Phone & iPad!)
     $('qi-potion')?.addEventListener('click', () => { sfx.unlock(); if (this.mode === 'playing') this.usePotion(); });
+    $('qi-elixir')?.addEventListener('click', () => { sfx.unlock(); if (this.mode === 'playing') this.useElixir(); });
     $('qi-bomb')?.addEventListener('click', () => { sfx.unlock(); if (this.mode === 'playing') this.throwTNT(); });
     $('qi-torch')?.addEventListener('click', () => { sfx.unlock(); if (this.mode === 'playing') this.placeTorch(); });
     $('qi-map')?.addEventListener('click', () => {
@@ -501,7 +527,8 @@ class CoreDelverGame {
       this.prefs.peacefulMode = this.peacefulMode;
       savePrefs(this.prefs);
       this.syncPeacefulUI();
-      this.toast(this.peacefulMode ? '🕊 Peaceful Mode ON (no enemy damage)' : 'Standard Mode ON');
+      this.openSealGateIfReady();
+      this.toast(this.peacefulMode ? '🕊 Peaceful Mode ON (no enemy damage & seal open)' : 'Standard Mode ON');
     });
     $('btn-toggle-music-pause')?.addEventListener('click', () => {
       sfx.unlock();
@@ -538,14 +565,15 @@ class CoreDelverGame {
       this.cycleDifficulty();
       this.toast(`Difficulty: ${this.getDiffConfig().label}`);
       if (this.mode !== 'menu') {
+        const ascMult = 1 + (this.ascension || 0) * 0.28;
         for (const en of this.enemies) {
           if (en.dead) continue;
           const st = ENEMY_STATS[en.kind];
           const diff = this.getDiffConfig();
           const ratio = en.hp / en.maxHp;
-          en.maxHp = Math.round(st.hp * diff.hpMult);
+          en.maxHp = Math.round(st.hp * diff.hpMult * ascMult);
           en.hp = Math.max(1, Math.round(en.maxHp * ratio));
-          en.damage = Math.round(st.damage * diff.dmgMult);
+          en.damage = Math.round(st.damage * diff.dmgMult * ascMult);
           en.speed = Math.round(st.speed * diff.spdMult);
         }
       }
@@ -653,11 +681,47 @@ class CoreDelverGame {
       this.autoSave();
       this.setMode('playing');
     });
+    $('btn-ng-plus')?.addEventListener('click', () => {
+      this.startAscension();
+    });
     $('btn-victory-menu').addEventListener('click', () => {
       this.autoSave();
       this.updateMenuButtons();
       this.setMode('menu');
     });
+  }
+
+  startAscension() {
+    const nextAsc = (this.ascension || 0) + 1;
+    const carried = {
+      ...createEmptySave(),
+      ascension: nextAsc,
+      gold: this.gold,
+      gems: this.gems,
+      xp: this.xp,
+      level: this.level,
+      maxHp: this.player.maxHp,
+      hp: this.player.maxHp,
+      unlockedWeapons: [...this.unlockedWeapons],
+      equippedWeapon: this.player.equippedWeapon,
+      upgrades: { ...this.upgrades },
+      relics: [...this.relics],
+      achievements: [...this.achievements],
+      loreFound: [...this.loreFound],
+      potions: Math.max(2, this.potions),
+      elixirs: Math.max(1, this.elixirs),
+      bombs: Math.max(3, this.bombs),
+      torches: Math.max(5, this.torches),
+      tutorialDone: true,
+      introSeen: true,
+      playTimeSec: Math.round(this.playTimeSec),
+      enemiesDefeated: this.enemiesDefeated,
+      deaths: this.deaths,
+    };
+    saveToSlot(this.activeSlot, carried);
+    this.startSession(carried);
+    sfx.fanfare();
+    this.toast(`👑 ASCENSION NG+${nextAsc}! Foes stronger, all gear kept!`);
   }
 
   startSession(saveData) {
@@ -749,7 +813,8 @@ class CoreDelverGame {
     if (latest) {
       contBtn.classList.remove('hidden');
       const d = latest.data;
-      $('continue-meta').textContent = `Slot ${latest.slot + 1} • ${d.biomeName || 'Surface'} • ${d.bestDepth || 0}m • ${d.relics?.length || 0}/8 Relics`;
+      const asc = d.ascension ? ` • NG+${d.ascension}` : '';
+      $('continue-meta').textContent = `Slot ${latest.slot + 1}${asc} • ${d.biomeName || 'Surface'} • ${d.bestDepth || 0}m • ${d.sigils?.length || 0}/4 Sigils • ${d.relics?.length || 0}/16 Relics`;
     } else {
       contBtn.classList.add('hidden');
     }
@@ -760,10 +825,10 @@ class CoreDelverGame {
     this.prevModalMode = 'paused';
     $('pause-stats').innerHTML = this.buildStatBoxes([
       ['Depth', `${yToDepthMeters(this.player.y)}m`],
-      ['Best', `${this.bestDepth}m`],
-      ['Gold', this.gold],
-      ['Gems', this.gems],
-      ['Defeated', this.enemiesDefeated],
+      ['Sigils', `${this.sigils.length}/4`],
+      ['Relics', `${this.relics.length}/16`],
+      ['Gold / Gems', `${this.gold} / ${this.gems}`],
+      ['Ascension', this.ascension > 0 ? `NG+${this.ascension}` : 'RUN 1'],
       ['Time', formatTime(this.playTimeSec)],
     ]);
     $('pause-relics').innerHTML = RELICS.map((r) => {
@@ -791,10 +856,11 @@ class CoreDelverGame {
       card.className = `slot-card ${i === this.activeSlot ? 'active-slot' : ''}`;
       if (s) {
         const dt = new Date(s.updatedAt || Date.now()).toLocaleDateString();
+        const asc = s.ascension ? ` • NG+${s.ascension}` : '';
         card.innerHTML = `
           <div class="slot-info">
-            <h3>SLOT ${i + 1} — ${s.biomeName || 'SURFACE CAMP'}</h3>
-            <p class="slot-meta">Depth ${s.bestDepth || 0}m • Gold ${s.gold || 0} • Relics ${s.relics?.length || 0}/8 • ${formatTime(s.playTimeSec)} • ${dt}</p>
+            <h3>SLOT ${i + 1}${asc} — ${s.biomeName || 'SURFACE CAMP'}</h3>
+            <p class="slot-meta">Depth ${s.bestDepth || 0}m • Gold ${s.gold || 0} • Sigils ${s.sigils?.length || 0}/4 • Relics ${s.relics?.length || 0}/16 • ${formatTime(s.playTimeSec)} • ${dt}</p>
           </div>
           <div class="slot-actions"></div>
         `;
@@ -889,12 +955,17 @@ class CoreDelverGame {
       const shopItems = [
         {
           icon: '🧪', name: 'HEALING POTION', desc: 'Restores 50% Max HP anytime [H].',
-          have: `${this.potions}/5`, cost: 40, can: this.potions < 5 && this.gold >= 40,
+          have: `${this.potions}/6`, cost: 40, can: this.potions < 6 && this.gold >= 40,
           buy: () => { this.gold -= 40; this.potions++; sfx.potion(); this.toast('+1 Healing Potion'); },
         },
         {
+          icon: '⚗', name: 'ELIXIR OF SPEED', desc: '+42% run speed & super energy regen for 15s [R].',
+          have: `${this.elixirs}/4`, cost: 55, can: this.elixirs < 4 && this.gold >= 55,
+          buy: () => { this.gold -= 55; this.elixirs++; sfx.bloomChime(); this.toast('+1 Elixir of Speed'); },
+        },
+        {
           icon: '🧨', name: 'TNT DYNAMITE', desc: 'Arcing blast that shatters rock walls & foes [G].',
-          have: `${this.bombs}/8`, cost: 45, can: this.bombs < 8 && this.gold >= 45,
+          have: `${this.bombs}/10`, cost: 45, can: this.bombs < 10 && this.gold >= 45,
           buy: () => { this.gold -= 45; this.bombs++; sfx.rockClink(); this.toast('+1 TNT Dynamite'); },
         },
         {
@@ -904,7 +975,7 @@ class CoreDelverGame {
         },
         {
           icon: '🧭', name: 'RELIC COMPASS PING',
-          desc: nextRelic ? `Locks your edge compass onto ${nextRelic.biome.toUpperCase()} relic.` : 'All 8 Ancient Relics found!',
+          desc: nextRelic ? `Locks your edge compass onto ${nextRelic.biome.toUpperCase()} relic (${this.relics.length}/16 found).` : 'All 16 Ancient Relics found!',
           have: this.hintedRelic ? 'ACTIVE' : 'OFF', cost: 55,
           can: !!nextRelic && this.hintedRelic !== nextRelic.id && this.gold >= 55,
           buy: () => {
@@ -1148,6 +1219,7 @@ class CoreDelverGame {
       return;
     }
     if (this.input.consumePotion()) this.usePotion();
+    if (this.input.consumeElixir()) this.useElixir();
     if (this.input.consumeBomb()) this.throwTNT();
     if (this.input.consumeTorch()) this.placeTorch();
 
@@ -1188,6 +1260,7 @@ class CoreDelverGame {
       if (!this.visitedBiomes.includes(biome.id)) {
         this.visitedBiomes.push(biome.id);
         this.grantXp(35);
+        if (this.visitedBiomes.length >= 8) this.unlockAchievement('a_biomes');
       }
       this.events.onBiomeEntered(biome.id, this);
     }
@@ -1211,7 +1284,7 @@ class CoreDelverGame {
     if (!isBreakableTile(t)) return false;
 
     const key = `${c},${r}`;
-    const maxHp = t === T.BREAK_DIRT ? 2 : t === T.GOLD_ORE ? 3 : t === T.BREAK_ROCK ? 4 : 5;
+    const maxHp = t === T.BREAK_DIRT ? 2 : t === T.COPPER_ORE ? 2 : t === T.GOLD_ORE ? 3 : t === T.BREAK_ROCK ? 4 : t === T.MYTHRIL_ORE ? 6 : 5;
     let entry = this.tileHp.get(key);
     if (!entry) {
       entry = { hp: maxHp, maxHp };
@@ -1222,7 +1295,12 @@ class CoreDelverGame {
 
     const cx = (c + 0.5) * TILE;
     const cy = (r + 0.5) * TILE;
-    const col = t === T.BREAK_DIRT ? '#8b5c34' : t === T.GOLD_ORE ? '#f4b93b' : t === T.GEM_ORE ? '#4ad7f7' : '#6c849c';
+    const col = t === T.BREAK_DIRT ? '#8b5c34'
+      : t === T.COPPER_ORE ? '#e08b4f'
+      : t === T.GOLD_ORE ? '#f4b93b'
+      : t === T.GEM_ORE ? '#4ad7f7'
+      : t === T.MYTHRIL_ORE ? '#b57cff'
+      : '#6c849c';
 
     if (entry.hp > 0) {
       this.particles.burst(cx, cy, 4, col, 130, 0.28, 3, 420);
@@ -1241,14 +1319,21 @@ class CoreDelverGame {
     this.unlockAchievement('a_miner');
     this.checkQuests();
 
-    if (t === T.GOLD_ORE) {
+    if (t === T.COPPER_ORE) {
+      this.spawnDrop(cx, cy - 8, 'gold', 20);
+      this.grantXp(10, cx, cy);
+    } else if (t === T.GOLD_ORE) {
       this.spawnDrop(cx, cy - 8, 'gold', 25);
       this.spawnDrop(cx + 8, cy - 4, 'gold', 15);
-      this.grantXp(10, cx, cy);
+      this.grantXp(12, cx, cy);
     } else if (t === T.GEM_ORE) {
       this.spawnDrop(cx, cy - 8, 'gem', 45);
       this.spawnDrop(cx - 8, cy - 4, 'gold', 20);
       this.grantXp(18, cx, cy);
+    } else if (t === T.MYTHRIL_ORE) {
+      this.spawnDrop(cx, cy - 8, 'gem', 85);
+      this.spawnDrop(cx + 8, cy - 4, 'gold', 45);
+      this.grantXp(35, cx, cy);
     } else {
       this.grantXp(5, cx, cy);
     }
@@ -1277,9 +1362,10 @@ class CoreDelverGame {
     p.attackSwingTimer = Math.max(0, p.attackSwingTimer - dt);
     p.dropThroughTimer = Math.max(0, p.dropThroughTimer - dt);
     p.overdriveTimer = Math.max(0, (p.overdriveTimer || 0) - dt);
+    p.elixirTimer = Math.max(0, (p.elixirTimer || 0) - dt);
 
-    // Smooth energy regen (faster with battery upgrade!)
-    const regenRate = 16 + (this.upgrades.energy || 0) * 6;
+    // Smooth energy regen (faster with battery upgrade & Elixir Haste!)
+    const regenRate = 16 + (this.upgrades.energy || 0) * 6 + ((p.elixirTimer || 0) > 0 ? 20 : 0);
     p.energy = Math.min(p.maxEnergy, p.energy + regenRate * dt);
 
     // Squash & stretch recovery
@@ -1306,8 +1392,9 @@ class CoreDelverGame {
 
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
     const overdriveBoost = (p.overdriveTimer || 0) > 0 ? 1.28 : 1.0;
+    const elixirBoost = (p.elixirTimer || 0) > 0 ? 1.42 : 1.0;
     const pulseBoost = this.events?.active?.id === 'core_pulse' ? 1.15 : 1.0;
-    const speedBonus = (1 + (this.upgrades.boots || 0) * 0.08) * overdriveBoost * pulseBoost;
+    const speedBonus = (1 + (this.upgrades.boots || 0) * 0.08) * overdriveBoost * elixirBoost * pulseBoost;
     const maxRun = PHYSICS.runSpeed * speedBonus;
 
     p.ladderBoostTimer = Math.max(0, (p.ladderBoostTimer || 0) - dt);
@@ -1333,7 +1420,7 @@ class CoreDelverGame {
         this.advanceTutorial('ladder');
       }
       p.lastLadderTime = this.time;
-      p.jumpsLeft = 1 + (this.upgrades.boots > 0 ? 1 : 0);
+      p.jumpsLeft = this.getMaxAirJumps();
     } else if (!p.nearLadder) {
       // Smooth top-of-ladder mantle hop when climbing straight off the top rung!
       if (p.onLadder && this.input.up && p.vy < 0) {
@@ -1475,18 +1562,18 @@ class CoreDelverGame {
       // Coyote time
       if (p.grounded) {
         p.coyote = PHYSICS.coyoteTime;
-        p.jumpsLeft = 1 + (this.upgrades.boots > 0 ? 1 : 0);
+        p.jumpsLeft = this.getMaxAirJumps();
       } else {
         p.coyote = Math.max(0, p.coyote - dt);
       }
 
-      // Jump (ground/coyote, wall-jump, or double jump!)
+      // Jump (ground/coyote, wall-jump, double/triple jump!)
       if (this.input.consumeJump()) {
         if (p.coyote > 0) {
           p.vy = PHYSICS.jumpVel;
           p.grounded = false;
           p.coyote = 0;
-          p.jumpsLeft = this.upgrades.boots > 0 ? 1 : 0;
+          p.jumpsLeft = this.getMaxAirJumps();
           p.scaleX = 0.8;
           p.scaleY = 1.24;
           sfx.jump(false);
@@ -1515,6 +1602,16 @@ class CoreDelverGame {
       // Variable jump height cut
       if (!this.input.jumpHeld && p.vy < -240) {
         p.vy *= 0.9;
+      }
+    }
+
+    // Aquifer shallow water buoyancy (gentle drag, splash & zero hard-fall damage!)
+    const inWater = this.getTileAt(p.x, p.y + p.h / 2 - 6) === T.WATER_TOP || this.getTileAt(p.x, p.y + 4) === T.WATER_TOP;
+    if (inWater && !p.onLadder) {
+      p.vx *= 0.94;
+      if (p.vy > 210) p.vy = 210;
+      if (Math.abs(p.vx) > 65 && Math.random() < 0.2) {
+        this.particles.burst(p.x, p.y + p.h / 2 - 6, 1, '#7de6ff', 75, 0.25, 3, 240);
       }
     }
 
@@ -1563,7 +1660,7 @@ class CoreDelverGame {
         this.particles.burst(p.x, p.y + p.h / 2, 5, '#c9baa2', 70, 0.22, 3, 220);
         // Bug Fix #1: 0.32s grace window after leaving a ladder prevents unfair slide-off fall damage!
         const recentLadder = (this.time - (p.lastLadderTime || -10)) < 0.32;
-        if (!this.peacefulMode && !recentLadder && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
+        if (!this.peacefulMode && !recentLadder && !inWater && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
           const fDmg = Math.round(((fallSpeed - 700) / 10) * this.getDiffConfig().dmgMult);
           if (fDmg >= 6) {
             this.damagePlayer(fDmg, 0, -180);
@@ -1753,7 +1850,7 @@ class CoreDelverGame {
     }
 
     if (w.energyCost > 0 && p.energy < w.energyCost) {
-      if (w.id === 'blaster' || w.id === 'cannon') {
+      if (w.id === 'blaster' || w.id === 'spore' || w.id === 'rail' || w.id === 'cannon') {
         this.toast('Low energy!');
         p.attackCd = 0.2;
         return;
@@ -1774,10 +1871,13 @@ class CoreDelverGame {
     if (w.id === 'pickaxe') sfx.pickaxe();
     else if (w.id === 'drill') sfx.drill();
     else if (w.id === 'blaster') sfx.blaster();
+    else if (w.id === 'lance') sfx.blade();
+    else if (w.id === 'spore') sfx.bloomChime();
     else if (w.id === 'blade') sfx.blade();
+    else if (w.id === 'rail') sfx.bossBeam();
     else if (w.id === 'cannon') sfx.cannon();
 
-    // Melee & mining check in front of player (works for pickaxe, drill, blade!)
+    // Melee & mining check in front of player (works for pickaxe, drill, lance, blade!)
     if (w.type === 'melee' || w.type === 'drill' || w.type === 'wave') {
       const hx0 = p.facing > 0 ? p.x : p.x - w.range;
       const hx1 = p.facing > 0 ? p.x + w.range : p.x;
@@ -1841,22 +1941,26 @@ class CoreDelverGame {
       }
     }
 
-    // Spawn projectiles for Blaster, Frost-Crystal Blade, Magma Cannon
+    // Spawn projectiles for Blaster, Spore Staff, Frost-Crystal Blade, Railgun, Magma Cannon
     if (w.type === 'ranged') {
+      const isSpore = w.id === 'spore';
+      const isRail = w.id === 'rail';
       this.projectiles.push({
         fromPlayer: true,
-        kind: 'bolt',
+        kind: isSpore ? 'spore' : isRail ? 'rail' : 'bolt',
         x: p.x + p.facing * 22,
         y: p.y - 4,
         vx: p.facing * w.projSpeed,
-        vy: 0,
-        r: 7,
+        vy: isSpore ? -190 : 0,
+        r: isSpore ? 10 : isRail ? 9 : 7,
         dmg,
         minePower: w.minePower,
         knockback: w.knockback,
         color: w.projColor,
-        life: 0.75,
-        pierce: false,
+        life: isSpore ? 1.55 : isRail ? 0.68 : 0.75,
+        pierce: !!w.pierce,
+        hitIds: w.pierce ? new Set() : null,
+        bounces: 0,
       });
     } else if (w.type === 'wave') {
       this.projectiles.push({
@@ -1894,20 +1998,20 @@ class CoreDelverGame {
   }
 
   hitEnemy(en, dmg, kx, ky) {
-    // Combo streak bonus (+5% dmg per hit, max 5x display bonus!)
     this.combo = Math.min(20, (this.combo || 0) + 1);
     this.comboTimer = 3.0;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     if (this.combo >= 3) this.unlockAchievement('a_combo');
 
-    // Critical Hit (16% chance -> 1.8x dmg!)
-    const isCrit = Math.random() < 0.16;
+    const critChance = 0.16 + (this.upgrades.crit || 0) * 0.06 + (this.relics.length >= 12 ? 0.10 : 0);
+    const isCrit = Math.random() < critChance;
     const comboMult = 1 + Math.min(5, this.combo - 1) * 0.05;
-    const finalDmg = Math.max(1, Math.round(dmg * comboMult * (isCrit ? 1.8 : 1.0)));
+    const relicDmg = this.relics.length >= 16 ? 1.25 : 1.0;
+    const finalDmg = Math.max(1, Math.round(dmg * comboMult * relicDmg * (isCrit ? 1.8 : 1.0)));
 
     en.hp -= finalDmg;
     en.hitFlash = 0.14;
-    if (!en.boss) {
+    if (!en.boss && !en.miniboss) {
       en.vx = kx;
       if (!en.fly) en.vy = ky;
     }
@@ -1926,22 +2030,28 @@ class CoreDelverGame {
 
     if (en.hp <= 0 && !en.dead) {
       en.dead = true;
-      en.deathTimer = en.boss ? 1.4 : 0.55;
+      en.deathTimer = en.boss ? 1.4 : en.miniboss ? 0.9 : 0.55;
       this.enemiesDefeated++;
       sfx.enemyDie();
-      this.particles.burst(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss ? 42 : 16, en.boss ? '#ff8b28' : '#ffd170', en.boss ? 340 : 210, en.boss ? 0.9 : 0.5, 5, 380);
-      this.particles.ring(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss ? '#ffdf6b' : '#fff', en.boss ? 160 : 52, en.boss ? 0.7 : 0.3, 4);
-      const chunks = en.boss ? 8 : Math.min(3, Math.ceil(en.gold / 10));
+      this.particles.burst(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss || en.miniboss ? 42 : 16, en.boss ? '#ff8b28' : '#ffd170', en.boss ? 340 : 220, 0.75, 5, 380);
+      this.particles.ring(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss || en.miniboss ? '#ffdf6b' : '#fff', en.boss ? 160 : en.miniboss ? 110 : 52, 0.5, 4);
+      const chunks = en.boss ? 10 : en.miniboss ? 6 : Math.min(3, Math.ceil(en.gold / 10));
       for (let i = 0; i < chunks; i++) {
         this.spawnDrop(en.x + (i - 1) * 10, (en.fly ? en.y : en.y - 20), 'gold', Math.ceil(en.gold / chunks));
       }
-      if (Math.random() < 0.14 || en.boss) {
-        this.spawnDrop(en.x, en.fly ? en.y : en.y - 24, 'heart', en.boss ? 80 : 20);
+      if (Math.random() < 0.14 || en.boss || en.miniboss) {
+        this.spawnDrop(en.x, en.fly ? en.y : en.y - 24, 'heart', en.boss ? 80 : en.miniboss ? 50 : 20);
       }
-      if (Math.random() < 0.08 && !en.boss) {
+      if (en.miniboss) {
+        this.spawnDrop(en.x + 12, en.y - 28, 'potion', 1);
+        if (en.kind === 'mole_king') this.unlockAchievement('a_mb1');
+        if (en.kind === 'tide_slime') this.unlockAchievement('a_mb2');
+        if (en.sigil) this.grantSigil(en.sigil, en.x, en.y - 24);
+        this.toast(`⚔ ${en.name} DEFEATED!`);
+      } else if (Math.random() < 0.08 && !en.boss) {
         this.spawnDrop(en.x + 8, en.fly ? en.y : en.y - 24, 'bomb_pick', 1);
       }
-      this.grantXp(en.boss ? 180 : Math.max(15, Math.round(en.gold * 0.8)), en.x, en.fly ? en.y : en.y - en.h / 2);
+      this.grantXp(en.boss ? 320 : en.miniboss ? 160 : Math.max(15, Math.round(en.gold * 0.85)), en.x, en.fly ? en.y : en.y - en.h / 2);
 
       if (en.boss) {
         this.bossDefeated = true;
@@ -1959,9 +2069,12 @@ class CoreDelverGame {
   damagePlayer(amount, kx, ky) {
     const p = this.player;
     if (p.invuln > 0 || (p.overdriveTimer || 0) > 0) return;
+    // Mythril Plating armor reduction (up to -35%!)
+    const armorMult = Math.max(0.65, 1 - (this.upgrades.armor || 0) * 0.07);
+    const finalAmt = Math.max(1, Math.round(amount * armorMult));
     this.combo = 0;
     this.comboTimer = 0;
-    p.hp = Math.max(0, p.hp - amount);
+    p.hp = Math.max(0, p.hp - finalAmt);
     p.invuln = 0.65;
     p.hitFlash = 0.26;
     p.onLadder = false;
@@ -1971,7 +2084,7 @@ class CoreDelverGame {
     sfx.playerHurt();
     this.shake(6);
     this.hitStop = 0.04;
-    this.particles.text(p.x, p.y - 28, `-${amount}`, '#ff6b6b', 18, 0.85);
+    this.particles.text(p.x, p.y - 28, `-${finalAmt}`, '#ff6b6b', 18, 0.85);
     this.particles.burst(p.x, p.y, 10, '#ff6b52', 160, 0.35, 4, 380);
 
     if (p.hp <= 0) {
@@ -1980,8 +2093,8 @@ class CoreDelverGame {
       $('gameover-desc').textContent = `Reached ${yToDepthMeters(p.y)}m in ${getBiomeAtDepth(yToDepthMeters(p.y)).name}.`;
       $('gameover-stats').innerHTML = this.buildStatBoxes([
         ['Depth', `${yToDepthMeters(p.y)}m`],
-        ['Gold', this.gold],
-        ['Relics', `${this.relics.length}/8`],
+        ['Sigils', `${this.sigils.length}/4`],
+        ['Relics', `${this.relics.length}/16`],
       ]);
       this.setMode('gameover');
     }
@@ -2185,8 +2298,88 @@ class CoreDelverGame {
           }
           en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * dt));
         }
+      } else if (en.kind === 'mole_king') {
+        if (Math.abs(dx) < 520 && Math.abs(dy) < 160) {
+          en.facing = dx >= 0 ? 1 : -1;
+          const charging = en.attackCd <= 0 && Math.abs(dx) < 260;
+          if (charging) {
+            en.attackCd = 1.65 * cdMult;
+            this.shake(5);
+            this.shockwaves.push({ x: en.x + en.facing * 26, y: en.y, vx: en.facing * 310, h: 32, dmg: en.damage, color: '#f4b93b', life: 0.9 });
+          }
+          en.vx = en.facing * en.speed * (Math.abs(dx) < 180 ? 1.48 : 1.08);
+          en.animTimer += stepDt * 12;
+          en.animFrame = 1 + (en.animTimer % 2);
+        } else {
+          if (en.x < en.patrolMin) en.facing = 1;
+          if (en.x > en.patrolMax) en.facing = -1;
+          en.vx = en.facing * en.speed * 0.6;
+          en.animFrame = 0;
+        }
+        en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * stepDt));
+      } else if (en.kind === 'tide_slime') {
+        if (Math.abs(dx) < 540 && Math.abs(dy) < 170) {
+          en.facing = dx >= 0 ? 1 : -1;
+          en.vx = en.facing * en.speed * 1.1;
+          if (en.attackCd <= 0) {
+            en.attackCd = 1.75 * cdMult;
+            this.shake(6);
+            sfx.bossSlam();
+            for (const dir of [-1, 1]) {
+              this.projectiles.push({ fromPlayer: false, kind: 'enemy_fire', x: en.x, y: en.y - 26, vx: dir * 290, vy: -180, r: 9, dmg: en.damage, life: 2.2 });
+            }
+          }
+        } else {
+          if (en.x < en.patrolMin) en.facing = 1;
+          if (en.x > en.patrolMax) en.facing = -1;
+          en.vx = en.facing * en.speed * 0.6;
+        }
+        en.animTimer += stepDt * 8;
+        en.animFrame = en.hitFlash > 0 ? 4 : Math.floor(en.animTimer) % 4;
+        en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * stepDt));
+      } else if (en.kind === 'quartz_warden') {
+        if (Math.abs(dx) < 560 && Math.abs(dy) < 190) {
+          en.facing = dx >= 0 ? 1 : -1;
+          if (en.attackCd <= 0) {
+            en.attackCd = 1.6 * cdMult;
+            this.shake(8);
+            sfx.bossSlam();
+            this.shockwaves.push({ x: en.x + 28, y: en.y, vx: 380, h: 48, dmg: en.damage, color: '#55d8ff', life: 1.35 });
+            this.shockwaves.push({ x: en.x - 28, y: en.y, vx: -380, h: 48, dmg: en.damage, color: '#55d8ff', life: 1.35 });
+            this.projectiles.push({ fromPlayer: false, kind: 'enemy_fire', x: en.x, y: en.y - 42, vx: en.facing * 360, vy: 0, r: 9, dmg: en.damage, life: 2.0 });
+          }
+          en.vx = en.facing * en.speed * 0.85;
+          en.animTimer += stepDt * 5;
+          en.animFrame = en.hitFlash > 0 ? 3 : Math.floor(en.animTimer) % 2;
+        } else {
+          if (en.x < en.patrolMin) en.facing = 1;
+          if (en.x > en.patrolMax) en.facing = -1;
+          en.vx = en.facing * en.speed * 0.5;
+          en.animFrame = 0;
+        }
+        en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * stepDt));
+      } else if (en.kind === 'magma_drake') {
+        if (Math.abs(dx) < 580 && Math.abs(dy) < 190) {
+          en.facing = dx >= 0 ? 1 : -1;
+          if (en.attackCd <= 0) {
+            en.attackCd = 1.55 * cdMult;
+            en.animFrame = 2;
+            for (const vyOff of [-100, -40, 20]) {
+              this.projectiles.push({ fromPlayer: false, kind: 'enemy_fire', x: en.x + en.facing * 30, y: en.y - 22, vx: en.facing * 420, vy: vyOff, r: 9, dmg: en.damage, life: 2.2 });
+            }
+          }
+          en.vx = en.facing * en.speed * 0.92;
+          en.animTimer += stepDt * 8;
+          en.animFrame = Math.floor(en.animTimer) % 4;
+        } else {
+          if (en.x < en.patrolMin) en.facing = 1;
+          if (en.x > en.patrolMax) en.facing = -1;
+          en.vx = en.facing * en.speed * 0.55;
+          en.animFrame = 0;
+        }
+        en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * stepDt));
       } else if (en.kind === 'core_golem') {
-        if (Math.abs(dx) < 900 && p.y > 143 * TILE) {
+        if (Math.abs(dx) < 1050 && p.y > 378 * TILE) {
           activeBoss = en;
           this.updateBoss(en, dt, dx);
         }
@@ -2230,10 +2423,10 @@ class CoreDelverGame {
       this.toast('CORE GOLEM ENRAGED!');
       this.shake(8);
       this.enemies.push(this.createEnemy({
-        id: 'boss_slime_1', kind: 'slime', summoned: true, x: b.x - 160, y: b.y, patrolMin: 20 * TILE, patrolMax: 64 * TILE,
+        id: 'boss_slime_1', kind: 'slime', summoned: true, x: b.x - 160, y: b.y, patrolMin: 20 * TILE, patrolMax: 88 * TILE,
       }));
       this.enemies.push(this.createEnemy({
-        id: 'boss_slime_2', kind: 'slime', summoned: true, x: b.x + 160, y: b.y, patrolMin: 20 * TILE, patrolMax: 64 * TILE,
+        id: 'boss_slime_2', kind: 'slime', summoned: true, x: b.x + 160, y: b.y, patrolMin: 20 * TILE, patrolMax: 88 * TILE,
       }));
     }
     if (b.phase >= 3 && !b.summonedP3) {
@@ -2241,7 +2434,7 @@ class CoreDelverGame {
       this.toast('PHASE III — CORE MELTDOWN!');
       this.shake(10);
       this.enemies.push(this.createEnemy({
-        id: 'boss_sal_p3', kind: 'salamander', summoned: true, x: b.x - 120, y: b.y, patrolMin: 20 * TILE, patrolMax: 64 * TILE,
+        id: 'boss_sal_p3', kind: 'salamander', summoned: true, x: b.x - 120, y: b.y, patrolMin: 20 * TILE, patrolMax: 88 * TILE,
       }));
     }
 
@@ -2321,6 +2514,7 @@ class CoreDelverGame {
       const pr = this.projectiles[i];
       pr.life -= dt;
       if (pr.kind === 'bomb' || pr.kind === 'tnt') pr.vy += 680 * dt;
+      else if (pr.kind === 'spore') pr.vy += 520 * dt;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
 
@@ -2330,24 +2524,37 @@ class CoreDelverGame {
         continue;
       }
 
-      // Tile hit
       const t = this.getTileAt(pr.x, pr.y);
       if (isSolidTile(t)) {
         if (pr.kind === 'bomb' || pr.kind === 'tnt') {
           this.explodeBomb(pr);
+          this.projectiles.splice(i, 1);
+          continue;
+        } else if (pr.kind === 'spore' && (pr.bounces || 0) < 3) {
+          pr.bounces = (pr.bounces || 0) + 1;
+          pr.vy = -Math.max(220, Math.abs(pr.vy) * 0.78);
+          pr.x -= pr.vx * dt;
+          this.particles.burst(pr.x, pr.y, 4, '#c978ff', 95, 0.25, 3, 180);
+          continue;
+        } else if (pr.kind === 'rail' && pr.fromPlayer) {
+          this.damageTile(Math.floor(pr.x / TILE), Math.floor(pr.y / TILE), pr.minePower || 3);
+          this.particles.burst(pr.x, pr.y, 4, '#ffe066', 120, 0.2, 3, 160);
+          if (!isBreakableTile(t)) {
+            this.projectiles.splice(i, 1);
+            continue;
+          }
         } else {
           if (pr.fromPlayer) {
             this.damageTile(Math.floor(pr.x / TILE), Math.floor(pr.y / TILE), pr.minePower || 1);
           }
           this.particles.burst(pr.x, pr.y, 5, pr.color || '#ff9438', 110, 0.25, 3, 200);
+          this.projectiles.splice(i, 1);
+          continue;
         }
-        this.projectiles.splice(i, 1);
-        continue;
       }
 
       if (pr.fromPlayer) {
         let remove = false;
-        // Break crates with projectiles
         if (this.world.crates) {
           for (const cr of this.world.crates) {
             if (!cr.broken && Math.hypot(pr.x - cr.x, pr.y - (cr.y - 16)) < pr.r + 18) {
@@ -2359,7 +2566,7 @@ class CoreDelverGame {
         if (remove) { this.projectiles.splice(i, 1); continue; }
         for (const en of this.enemies) {
           if (en.dead) continue;
-          if (pr.pierce && pr.hitIds.has(en.id)) continue;
+          if (pr.pierce && pr.hitIds && pr.hitIds.has(en.id)) continue;
           const ey = en.fly ? en.y : en.y - en.h / 2;
           if (Math.hypot(pr.x - en.x, pr.y - ey) < pr.r + en.w * 0.45) {
             if (pr.kind === 'bomb' || pr.kind === 'tnt') {
@@ -2369,8 +2576,10 @@ class CoreDelverGame {
             }
             if (pr.kind === 'wave') en.slowTimer = Math.max(en.slowTimer || 0, 2.2);
             this.hitEnemy(en, pr.dmg, Math.sign(pr.vx) * (pr.knockback || 220), -120);
-            if (pr.pierce) pr.hitIds.add(en.id);
-            else {
+            if (pr.pierce) {
+              if (!pr.hitIds) pr.hitIds = new Set();
+              pr.hitIds.add(en.id);
+            } else {
               remove = true;
               break;
             }
@@ -2393,7 +2602,6 @@ class CoreDelverGame {
     const rad = pr.blastRadius || 96;
     this.particles.burst(pr.x, pr.y, pr.kind === 'tnt' ? 32 : 24, '#ff8b28', 290, 0.55, 6, 360);
     this.particles.ring(pr.x, pr.y, '#ffe078', rad, 0.35, 5);
-    // Damage enemies in AoE
     for (const en of this.enemies) {
       if (en.dead) continue;
       const ey = en.fly ? en.y : en.y - en.h / 2;
@@ -2401,7 +2609,6 @@ class CoreDelverGame {
         this.hitEnemy(en, pr.dmg, Math.sign(en.x - pr.x) * pr.knockback, -220);
       }
     }
-    // Break crates in radius
     if (this.world.crates) {
       for (const cr of this.world.crates) {
         if (!cr.broken && Math.hypot(cr.x - pr.x, (cr.y - 16) - pr.y) <= rad) {
@@ -2409,7 +2616,6 @@ class CoreDelverGame {
         }
       }
     }
-    // Break tiles in radius
     const c0 = Math.floor((pr.x - rad) / TILE);
     const c1 = Math.floor((pr.x + rad) / TILE);
     const r0 = Math.floor((pr.y - rad) / TILE);
@@ -2439,6 +2645,7 @@ class CoreDelverGame {
 
   updateDrops(dt) {
     const p = this.player;
+    const pullRad = 115 + (this.upgrades.magnet || 0) * 58;
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d = this.drops[i];
       d.life -= dt;
@@ -2449,7 +2656,6 @@ class CoreDelverGame {
       d.vy += 880 * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
-      // Bug fix #3: nudge drops out of solid walls if spawned near ore wall
       if (isSolidTile(this.getTileAt(d.x, d.y))) {
         d.y -= 10;
         d.vx = -d.vx * 0.5;
@@ -2460,9 +2666,9 @@ class CoreDelverGame {
         d.y = Math.floor((d.y + 8) / TILE) * TILE - 8;
       }
       const dist = Math.hypot(p.x - d.x, p.y - d.y);
-      if (dist < 115) {
-        d.x += (p.x - d.x) * Math.min(1, dt * 10);
-        d.y += (p.y - d.y) * Math.min(1, dt * 10);
+      if (dist < pullRad) {
+        d.x += (p.x - d.x) * Math.min(1, dt * 11);
+        d.y += (p.y - d.y) * Math.min(1, dt * 11);
       }
       if (dist < 30) {
         this.grantPickup(d.kind, d.val, d.x, d.y);
@@ -2471,53 +2677,72 @@ class CoreDelverGame {
     }
   }
 
-  grantPickup(kind, val, x, y, relicId = null) {
+  grantPickup(kind, val, x, y, relicId = null, sigilId = null) {
+    const goldMult = (1 + (this.upgrades.magnet || 0) * 0.15) * (this.relics.length >= 4 ? 1.1 : 1.0);
     if (kind === 'gold') {
-      this.gold += val;
+      const amt = Math.round(val * goldMult);
+      this.gold += amt;
       sfx.gold();
-      this.particles.text(x, y - 10, `+${val}g`, '#ffd866', 14, 0.7);
+      this.particles.text(x, y - 10, `+${amt}g`, '#ffd866', 14, 0.7);
     } else if (kind === 'gem') {
+      const amt = Math.round(val * goldMult);
       this.gems++;
-      this.gold += val;
-      this.grantXp(10, x, y);
+      this.gold += amt;
+      this.grantXp(12, x, y);
       sfx.gem();
-      this.particles.text(x, y - 10, `◆ +${val}g`, '#7beaff', 16, 0.85);
+      this.particles.text(x, y - 10, `◆ +${amt}g`, '#7beaff', 16, 0.85);
       this.particles.burst(x, y, 8, '#66e4ff', 140, 0.35, 4, 150);
     } else if (kind === 'heart') {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + val);
       sfx.heal();
       this.particles.text(x, y - 10, `+${val} HP`, '#6ef097', 16, 0.8);
     } else if (kind === 'potion') {
-      if (this.potions < 5) {
+      if (this.potions < 6) {
         this.potions++;
         sfx.potion();
         this.particles.text(x, y - 10, '+1 POTION', '#73e08f', 13, 0.85);
       } else {
-        this.gold += 30;
+        this.gold += 35;
         sfx.gold();
-        this.particles.text(x, y - 10, '+30g', '#ffd866', 13, 0.8);
+        this.particles.text(x, y - 10, '+35g', '#ffd866', 13, 0.8);
+      }
+    } else if (kind === 'elixir') {
+      if (this.elixirs < 4) {
+        this.elixirs++;
+        sfx.bloomChime();
+        this.particles.text(x, y - 10, '+1 ELIXIR', '#c978ff', 13, 0.85);
+      } else {
+        this.gold += 45;
+        sfx.gold();
       }
     } else if (kind === 'bomb_pick') {
-      if (this.bombs < 8) {
+      if (this.bombs < 10) {
         this.bombs++;
         sfx.rockClink();
         this.particles.text(x, y - 10, '+1 TNT', '#ff8b3d', 13, 0.85);
       } else {
         this.gold += 25;
         sfx.gold();
-        this.particles.text(x, y - 10, '+25g', '#ffd866', 13, 0.8);
       }
+    } else if (kind === 'sigil' && sigilId) {
+      this.grantSigil(sigilId, x, y);
     } else if (kind === 'relic' && relicId) {
       if (!this.relics.includes(relicId)) {
         this.relics.push(relicId);
         const rel = RELICS.find((r) => r.id === relicId);
-        this.gold += 50;
-        this.grantXp(45, x, y);
+        this.gold += 60;
+        this.grantXp(50, x, y);
         if (this.hintedRelic === relicId) this.hintedRelic = null;
         sfx.fanfare();
         this.particles.ring(x, y, '#ffd86b', 64, 0.5, 4);
-        this.toast(`Found Relic: ${rel?.icon || '★'} ${rel?.name || relicId} (+50g)`);
-        if (this.relics.length >= RELICS.length) this.unlockAchievement('a_relics');
+        this.toast(`Found Relic: ${rel?.icon || '★'} ${rel?.name || relicId} (+60g)`);
+        if (this.relics.length === 4) this.toast('🎁 SET BONUS (4/16): +10% Gold!');
+        if (this.relics.length === 8) this.toast('🎁 SET BONUS (8/16): +15% XP!');
+        if (this.relics.length === 12) this.toast('🎁 SET BONUS (12/16): +10% Crit!');
+        if (this.relics.length >= RELICS.length) {
+          this.unlockAchievement('a_relics');
+          this.toast('🎁 MASTER BONUS (16/16): +25% DMG!');
+        }
         this.checkQuests();
         this.autoSave();
       }
@@ -2539,12 +2764,13 @@ class CoreDelverGame {
       this.player.equippedWeapon = ch.rewardId;
       this.renderWeaponBar();
       this.toast(`NEW WEAPON: ${ch.label}!`);
+      if (this.unlockedWeapons.length >= WEAPONS.length) this.unlockAchievement('a_weapons');
     } else if (ch.rewardType === 'heart_vessel') {
       this.player.maxHp += ch.rewardId;
       this.player.hp = this.player.maxHp;
       this.toast(`MAX HP +${ch.rewardId}! Full Heal!`);
     }
-    this.grantXp(40, ch.x, ch.y - 26);
+    this.grantXp(45, ch.x, ch.y - 26);
     this.checkQuests();
     this.autoSave();
   }
@@ -2555,13 +2781,13 @@ class CoreDelverGame {
     let promptText = null;
     let promptAction = null;
 
-    // Collect world items
+    // Collect world items (including Sigils & Relics!)
     for (const it of this.world.items) {
       if (it.collected) continue;
-      if (Math.hypot(p.x - it.x, p.y - it.y) < 34) {
+      if (Math.hypot(p.x - it.x, p.y - it.y) < 38) {
         it.collected = true;
         this.collectedItems.push(it.id);
-        this.grantPickup(it.kind, it.val, it.x, it.y, it.relicId);
+        this.grantPickup(it.kind, it.val, it.x, it.y, it.relicId, it.sigilId);
       }
     }
 
@@ -2631,6 +2857,14 @@ class CoreDelverGame {
         }
       }
     }
+    if (!promptText && this.sigils.length < 4 && !this.peacefulMode && this.world.sealGateTiles?.length) {
+      const gateY = this.world.sealGateTiles[0].r * TILE;
+      const gateX = 53 * TILE;
+      if (Math.abs(p.y - gateY) < 110 && Math.abs(p.x - gateX) < 180) {
+        promptText = `🔒 CORE SEAL: NEED ${this.sigils.length}/4 SIGILS`;
+        promptAction = () => this.openCodex('quests');
+      }
+    }
 
     // Earth Core Shard Victory! (Always reachable — 0 kills supported! Guarded against pausing over modal!)
     if (this.coreShard && !this.coreShard.collected) {
@@ -2676,26 +2910,28 @@ class CoreDelverGame {
       if (this.enemiesDefeated === 0) {
         badge.textContent = '🕊 PEACEFUL DELVER • 0 KILLS';
         badge.classList.remove('hidden');
+      } else if (this.ascension > 0) {
+        badge.textContent = `👑 ASCENSION +${this.ascension}`;
+        badge.classList.remove('hidden');
       } else {
         badge.classList.add('hidden');
       }
     }
-    // Calculate Expedition Rank (S / A / B / C)
-    const score = (this.relics.length * 14) + (this.loreFound.length * 8) + (this.achievements.length * 6) +
-      (this.enemiesDefeated === 0 ? 35 : 0) + (this.deaths === 0 ? 25 : 0) - (this.deaths * 12);
-    const rank = score >= 140 ? 'S' : score >= 95 ? 'A' : score >= 55 ? 'B' : 'C';
+    const score = (this.relics.length * 10) + (this.sigils.length * 20) + (this.loreFound.length * 7) +
+      (this.achievements.length * 5) + (this.enemiesDefeated === 0 ? 40 : 0) + (this.deaths === 0 ? 30 : 0) - (this.deaths * 10);
+    const rank = score >= 210 ? 'S+' : score >= 165 ? 'S' : score >= 115 ? 'A' : score >= 70 ? 'B' : 'C';
     const rankEl = $('victory-rank');
     if (rankEl) rankEl.textContent = `RANK ${rank}`;
 
     $('victory-stats').innerHTML = this.buildStatBoxes([
       ['Time', formatTime(this.playTimeSec)],
       ['Level', `LV ${this.level}`],
-      ['Gold', this.gold],
-      ['Relics', `${this.relics.length}/8`],
-      ['Lore', `${this.loreFound.length}/5`],
+      ['Sigils', `${this.sigils.length}/4`],
+      ['Relics', `${this.relics.length}/16`],
+      ['Lore', `${this.loreFound.length}/10`],
       ['Trophies', `${this.achievements.length}/${ACHIEVEMENTS.length}`],
+      ['Weapons', `${this.unlockedWeapons.length}/8`],
       ['Blocks', this.blocksMined],
-      ['Max Combo', `${this.maxCombo}x`],
       ['Kills / Deaths', `${this.enemiesDefeated}/${this.deaths}`],
     ]);
     this.setMode('victory');
@@ -2739,19 +2975,21 @@ class CoreDelverGame {
     $('hud-hp-fill').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
     $('hud-hp-text').textContent = `${Math.ceil(p.hp)}/${p.maxHp}`;
     $('hud-en-fill').style.width = `${Math.max(0, (p.energy / p.maxEnergy) * 100)}%`;
-    const xpNeed = this.level * 90;
+    const xpNeed = this.level * 110;
     const xpFill = $('hud-xp-fill');
     if (xpFill) xpFill.style.width = `${Math.min(100, (this.xp / xpNeed) * 100)}%`;
     const lvTxt = $('hud-lvl-text');
     if (lvTxt) lvTxt.textContent = `LV ${this.level}`;
     $('hud-depth-num').textContent = depthM;
-    $('hud-biome-name').textContent = biome.name;
+    $('hud-biome-name').textContent = this.ascension > 0 ? `${biome.name} +${this.ascension}` : biome.name;
     $('hud-gold').textContent = this.gold;
     $('hud-gems').textContent = this.gems;
-    $('hud-relics').textContent = `${this.relics.length}/8`;
+    $('hud-relics').textContent = `${this.relics.length}/16`;
+    const sigEl = $('hud-sigils');
+    if (sigEl) sigEl.textContent = `${this.sigils.length}/4`;
 
-    // Quick-item counts
     const pq = $('qi-potion-cnt'); if (pq) pq.textContent = this.potions;
+    const eq = $('qi-elixir-cnt'); if (eq) eq.textContent = this.elixirs;
     const bq = $('qi-bomb-cnt'); if (bq) bq.textContent = this.bombs;
     const tq = $('qi-torch-cnt'); if (tq) tq.textContent = this.torches;
 
@@ -2771,8 +3009,10 @@ class CoreDelverGame {
     const buffHud = $('buff-hud');
     if (buffHud) {
       const od = p.overdriveTimer || 0;
+      const elx = p.elixirTimer || 0;
       const parts = [];
       if (od > 0) parts.push(`⚡ OVERDRIVE ${od.toFixed(1)}s`);
+      if (elx > 0) parts.push(`🧪 HASTE ${elx.toFixed(1)}s`);
       if (this.combo >= 2 && this.comboTimer > 0) parts.push(`🔥 ${this.combo}x COMBO`);
       if (parts.length) {
         buffHud.classList.remove('hidden');
@@ -2783,7 +3023,50 @@ class CoreDelverGame {
     }
   }
 
-  // ==================== CORE DELVER 2.0 ADVENTURE SYSTEMS ====================
+  // ==================== CORE DELVER 3.0 ADVENTURE SYSTEMS ====================
+  grantSigil(sigilId, x = this.player.x, y = this.player.y) {
+    if (!sigilId || this.sigils.includes(sigilId)) return;
+    this.sigils.push(sigilId);
+    const meta = SIGILS.find((s) => s.id === sigilId);
+    sfx.fanfare();
+    this.particles.ring(x, y, meta?.color || '#ff78d4', 84, 0.55, 5);
+    this.toast(`🔑 SIGIL FOUND: ${meta?.icon || '🔑'} ${meta?.name || sigilId} (${this.sigils.length}/4)!`);
+    this.grantXp(75, x, y);
+    this.unlockAchievement('a_sigil1');
+    if (this.sigils.length >= 4) {
+      this.unlockAchievement('a_sigil4');
+      this.toast('✨ ALL 4 SIGILS UNITED! Core Gate Seal at 5,800m OPENED!');
+    }
+    this.openSealGateIfReady();
+    this.checkQuests();
+    this.autoSave();
+  }
+
+  openSealGateIfReady() {
+    if (!this.world.sealGateTiles) return;
+    const open = this.sigils.length >= 4 || this.peacefulMode;
+    for (const { c, r } of this.world.sealGateTiles) {
+      this.world.tiles[r * WORLD_COLS + c] = open ? (c === 53 ? T.LADDER : T.AIR) : T.SEAL_GATE;
+    }
+  }
+
+  useElixir() {
+    const p = this.player;
+    if (this.elixirs <= 0) {
+      this.toast('No Elixirs left! Buy at Forge Anvil [F]');
+      return;
+    }
+    this.elixirs--;
+    this.elixirsUsed++;
+    p.elixirTimer = 15.0;
+    p.energy = p.maxEnergy;
+    sfx.bloomChime();
+    this.particles.ring(p.x, p.y, '#c978ff', 62, 0.4, 4);
+    this.particles.text(p.x, p.y - 32, 'HASTE +42% (15s)!', '#e4baff', 14, 1.0);
+    this.unlockAchievement('a_elixir');
+    this.updateHUD();
+  }
+
   queueBanner(type, payload) {
     this.bannerQueue.push({ type, payload });
     if (this.bannerTimer <= 0) this.processBanners(0);
@@ -2802,10 +3085,11 @@ class CoreDelverGame {
   }
 
   grantXp(amount, x = this.player.x, y = this.player.y) {
-    this.xp += amount;
+    const xpMult = this.relics.length >= 8 ? 1.15 : 1.0;
+    this.xp += Math.round(amount * xpMult);
     let leveled = false;
-    while (this.xp >= this.level * 90) {
-      this.xp -= this.level * 90;
+    while (this.xp >= this.level * 110) {
+      this.xp -= this.level * 110;
       this.level++;
       this.player.maxHp += 15;
       this.player.hp = this.player.maxHp;
@@ -2815,10 +3099,11 @@ class CoreDelverGame {
       this.particles.ring(x, y, '#ffe56b', 96, 0.55, 5);
       this.particles.text(x, y - 42, `LEVEL UP! LV ${this.level}`, '#ffe56b', 16, 1.3);
       this.toast(`⭐ LEVEL ${this.level}! +15 Max HP, Full Heal & +5% DMG!`);
-      if (this.level >= 3) this.unlockAchievement('a_level');
+      if (this.level >= 5) this.unlockAchievement('a_level');
+      if (this.level >= 10) this.unlockAchievement('a_level10');
     }
     if (!leveled && amount >= 12) {
-      this.particles.text(x, y - 34, `+${amount} XP`, '#a6e4ff', 11, 0.75);
+      this.particles.text(x, y - 34, `+${Math.round(amount * xpMult)} XP`, '#a6e4ff', 11, 0.75);
     }
   }
 
@@ -2838,6 +3123,8 @@ class CoreDelverGame {
     if (q.stat === 'hasDrill') return this.unlockedWeapons.includes('drill') ? 1 : 0;
     if (q.stat === 'bestDepth') return this.bestDepth;
     if (q.stat === 'relicCount') return this.relics.length;
+    if (q.stat === 'sigilCount') return this.sigils.length;
+    if (q.stat === 'loreCount') return this.loreFound.length;
     if (q.stat === 'coreCollected') return this.coreShard?.collected ? 1 : 0;
     return 0;
   }
@@ -3119,7 +3406,7 @@ class CoreDelverGame {
       for (const bf of this.world.butterflies) {
         bf.x += bf.vx * dt;
         bf.y = bf.baseY + Math.sin(this.time * 2.5 + bf.ph) * 14;
-        if (bf.x < 12 * TILE || bf.x > 64 * TILE) bf.vx *= -1;
+        if (bf.x < 12 * TILE || bf.x > 88 * TILE) bf.vx *= -1;
       }
     }
     // Ceiling drips
@@ -3149,7 +3436,7 @@ class CoreDelverGame {
         if (p.vy >= 0 && Math.abs(p.x - m.x) < 28 && p.y + p.h / 2 >= m.y - 32 && p.y + p.h / 2 <= m.y + 4) {
           p.vy = m.power;
           p.grounded = false;
-          p.jumpsLeft = 1 + (this.upgrades.boots > 0 ? 1 : 0);
+          p.jumpsLeft = this.getMaxAirJumps();
           p.scaleX = 0.76;
           p.scaleY = 1.28;
           m.squash = 1;

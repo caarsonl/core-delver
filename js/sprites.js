@@ -9,10 +9,10 @@ const state = {
 
 export async function loadSprites() {
   const [manifest, playerImg, enemiesImg, portraitImg] = await Promise.all([
-    fetch('assets/sprites/manifest.json?v=9').then((r) => r.json()),
-    loadImg('assets/sprites/player_sheet.png?v=9'),
-    loadImg('assets/sprites/enemies_sheet.png?v=9'),
-    loadImg('assets/sprites/player_portrait.png?v=9'),
+    fetch('assets/sprites/manifest.json?v=10').then((r) => r.json()),
+    loadImg('assets/sprites/player_sheet.png?v=10'),
+    loadImg('assets/sprites/enemies_sheet.png?v=10'),
+    loadImg('assets/sprites/player_portrait.png?v=10'),
   ]);
   state.manifest = manifest;
   state.playerImg = playerImg;
@@ -50,7 +50,6 @@ export function drawPlayerFrame(
   ctx.scale((flipX ? -1 : 1) * scale * sx, scale * sy);
   ctx.globalAlpha = alpha;
   if (hitFlash) ctx.filter = 'brightness(2.5) saturate(0.2)';
-  // Crisp pixel cells bottom-center anchored with 1px bottom margin
   ctx.drawImage(
     state.playerImg,
     f.x, f.y, f.w, f.h,
@@ -62,7 +61,7 @@ export function drawPlayerFrame(
 export function drawEnemyFrame(
   ctx, kind, frameIdx, cx, anchorY,
   scale = 1.0, flipX = false, hitFlash = false, centerAnchor = false,
-  alpha = 1.0, sx = 1, sy = 1, tilt = 0, bobY = 0
+  alpha = 1.0, sx = 1, sy = 1, tilt = 0, bobY = 0, tintFilter = null
 ) {
   if (!state.loaded) return;
   const frames = state.manifest.enemies.rows[kind];
@@ -75,6 +74,7 @@ export function drawEnemyFrame(
   ctx.scale((flipX ? -1 : 1) * scale * sx, scale * sy);
   ctx.globalAlpha = alpha;
   if (hitFlash) ctx.filter = 'brightness(2.4) contrast(1.1)';
+  else if (tintFilter) ctx.filter = tintFilter;
   if (centerAnchor) {
     ctx.drawImage(
       state.enemiesImg,
@@ -82,7 +82,6 @@ export function drawEnemyFrame(
       -f.w / 2, -f.h / 2, f.w, f.h
     );
   } else {
-    // Bottom-center anchored with 2px bottom margin
     ctx.drawImage(
       state.enemiesImg,
       f.x, f.y, f.w, f.h,

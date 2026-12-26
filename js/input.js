@@ -108,13 +108,14 @@ export class InputManager {
         if (code === 'KeyH') this.potionQueued = true;
         if (code === 'KeyG') this.bombQueued = true;
         if (code === 'KeyT') this.torchQueued = true;
+        if (code === 'KeyR') this.elixirQueued = true;
         if (code === 'KeyM') this.mapQueued = true;
         if (code === 'KeyB' || code === 'Tab') this.codexQueued = true;
         if (code === 'KeyQ') this.weaponCycleQueued = -1;
         if (code === 'KeyE') this.weaponCycleQueued = 1;
         if (code.startsWith('Digit')) {
           const n = parseInt(code.slice(5), 10);
-          if (n >= 1 && n <= 5) this.weaponSelectQueued = n - 1;
+          if (n >= 1 && n <= 8) this.weaponSelectQueued = n - 1;
         }
       }
       this.keys.add(code);
@@ -365,6 +366,11 @@ export class InputManager {
   consumePotion() {
     const v = this.potionQueued;
     this.potionQueued = false;
+    return v;
+  }
+  consumeElixir() {
+    const v = this.elixirQueued;
+    this.elixirQueued = false;
     return v;
   }
   consumeBomb() {

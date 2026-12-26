@@ -88,16 +88,18 @@ export function createEmptySave() {
     bossDefeated: false,
     unlockedWeapons: ['pickaxe'],
     equippedWeapon: 'pickaxe',
-    upgrades: { damage: 0, hp: 0, energy: 0, boots: 0, lamp: 0 },
+    upgrades: { damage: 0, hp: 0, energy: 0, boots: 0, lamp: 0, armor: 0, magnet: 0, crit: 0 },
     relics: [],
+    sigils: [],
     openedChests: [],
     activatedCheckpoints: ['surface_camp'],
     collectedItems: [],
     brokenTiles: [],
-    // Core Delver 2.0 Adventure progression
+    // Core Delver 3.0 Abyssal Expedition progression
     xp: 0,
     level: 1,
     potions: 2,
+    elixirs: 1,
     bombs: 3,
     torches: 5,
     completedQuests: [],
@@ -110,6 +112,7 @@ export function createEmptySave() {
     parries: 0,
     maxCombo: 0,
     potionsUsed: 0,
+    elixirsUsed: 0,
     torchesPlaced: 0,
     bombsUsed: 0,
     visitedBiomes: ['surface'],
@@ -118,6 +121,7 @@ export function createEmptySave() {
     placedTorches: [],
     coreCollected: false,
     hintedRelic: null,
+    ascension: 0,
   };
 }
 

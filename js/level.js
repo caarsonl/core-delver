@@ -1,4 +1,4 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=9';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=10';
 
 export function buildWorld() {
   const tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);
@@ -11,33 +11,27 @@ export function buildWorld() {
     return tiles[idx(c, r)];
   };
 
-  // Fill strata rock defaults
+  // Fill strata rock defaults across all 8 massive biomes (420 rows = 6,371m!)
   for (let r = 0; r < WORLD_ROWS; r++) {
     let base = T.AIR;
-    if (r >= SURFACE_ROW && r < 14) base = T.DIRT;
-    else if (r >= 14 && r < 62) base = T.STONE;
-    else if (r >= 62 && r < 98) base = T.CRYSTAL_ROCK;
-    else if (r >= 98 && r < 136) base = T.BASALT;
-    else if (r >= 136) base = T.CORE_STONE;
+    if (r >= SURFACE_ROW && r < 16) base = T.DIRT;
+    else if (r >= 16 && r < 83) base = T.STONE;
+    else if (r >= 83 && r < 137) base = T.LIMESTONE;
+    else if (r >= 137 && r < 191) base = T.FUNGAL_ROCK;
+    else if (r >= 191 && r < 249) base = T.CRYSTAL_ROCK;
+    else if (r >= 249 && r < 303) base = T.CATACOMB_BRICK;
+    else if (r >= 303 && r < 359) base = T.BASALT;
+    else if (r >= 359) base = T.CORE_STONE;
     for (let c = 0; c < WORLD_COLS; c++) {
-      // Smooth organic transition from topsoil into stone
       let t = base;
-      if (r >= 14 && r <= 18) {
-        const wave = ((c * 7) % 3) + 14;
-        if (r <= wave) t = T.DIRT;
-      }
-      if (r >= 60 && r <= 65) {
-        const wave = ((c * 5) % 3) + 61;
-        if (r >= wave) t = T.CRYSTAL_ROCK;
-      }
-      if (r >= 96 && r <= 101) {
-        const wave = ((c * 5) % 3) + 97;
-        if (r >= wave) t = T.BASALT;
-      }
-      if (r >= 134 && r <= 139) {
-        const wave = ((c * 3) % 3) + 135;
-        if (r >= wave) t = T.OBSIDIAN;
-      }
+      const wv = ((c * 7 + r * 3) % 3);
+      if (r >= 15 && r <= 19 && r <= 15 + wv) t = T.DIRT;
+      else if (r >= 81 && r <= 85 && r >= 82 + wv) t = T.LIMESTONE;
+      else if (r >= 135 && r <= 139 && r >= 136 + wv) t = T.FUNGAL_ROCK;
+      else if (r >= 189 && r <= 193 && r >= 190 + wv) t = T.CRYSTAL_ROCK;
+      else if (r >= 247 && r <= 251 && r >= 248 + wv) t = T.CATACOMB_BRICK;
+      else if (r >= 301 && r <= 305 && r >= 302 + wv) t = T.BASALT;
+      else if (r >= 357 && r <= 361 && r >= 358 + wv) t = T.OBSIDIAN;
       set(c, r, t);
     }
   }
@@ -53,518 +47,510 @@ export function buildWorld() {
   }
 
   const carve = (c0, r0, c1, r1) => {
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) set(c, r, T.AIR);
-    }
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) set(c, r, T.AIR);
   };
   const fill = (c0, r0, c1, r1, t) => {
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) set(c, r, t);
-    }
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) set(c, r, t);
   };
   const platform = (c0, c1, r, t = T.WOOD_PLAT) => {
     for (let c = c0; c <= c1; c++) set(c, r, t);
   };
-  const ladder = (c, r0, r1) => {
-    for (let r = r0; r <= r1; r++) {
-      if (get(c, r) === T.AIR || get(c, r) === T.WOOD_PLAT || get(c, r) === T.GRASS) {
-        set(c, r, T.LADDER);
-      }
-    }
-  };
 
-  // Interactive object arrays
+  // Object collections
   const checkpoints = [];
   const anvils = [];
   const chests = [];
   const items = [];
   const enemies = [];
-  const props = []; // decorative tents, timbers, lanterns, crystals, signs
+  const props = [];
+  const npcs = [];
+  const loreTablets = [];
+  const crates = [];
+  const mushrooms = [];
+  const movingPlats = [];
+  const crumbleBridges = [];
+  const elevators = [];
+  const signs = [];
+  const drips = [];
+  const shaftLadders = []; // Collected and stamped AFTER all carving!
+  const sealGateTiles = []; // Coordinates of the 4-Sigil Core barrier!
 
-  const addCheckpoint = (id, c, r, label) => {
+  const addShaft = (c0, c1, r0, r1, ladderC) => {
+    carve(c0, r0, c1, r1);
+    platform(c0, c1, r0, T.WOOD_PLAT);
+    for (let r = r0 + 5; r < r1 - 2; r += 6) platform(c0, c1, r, T.WOOD_PLAT);
+    shaftLadders.push([ladderC, r0, r1]);
+  };
+  const addCP = (id, c, r, label, depth) => {
     checkpoints.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE, label, active: id === 'surface_camp' });
+    elevators.push({ id, x: (c - 3 + 0.5) * TILE, y: (r + 1) * TILE, label, depth });
   };
-  const addAnvil = (id, c, r) => {
-    anvils.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE });
-  };
+  const addAnvil = (id, c, r) => anvils.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE });
   const addChest = (id, c, r, rewardType, rewardId, label) => {
     chests.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE, rewardType, rewardId, label, opened: false });
   };
-  const addItem = (id, kind, c, r, val = 1, relicId = null) => {
-    items.push({ id, kind, x: (c + 0.5) * TILE, y: (r + 0.55) * TILE, val, relicId, collected: false, bob: Math.random() * 6.28 });
+  const addItem = (id, kind, c, r, val = 1, extraId = null) => {
+    items.push({
+      id, kind, x: (c + 0.5) * TILE, y: (r + 0.55) * TILE, val,
+      relicId: kind === 'relic' ? extraId : null,
+      sigilId: kind === 'sigil' ? extraId : null,
+      collected: false, bob: Math.random() * 6.28,
+    });
   };
   const addEnemy = (id, kind, c, r, minC, maxC) => {
     enemies.push({
-      id,
-      kind,
+      id, kind,
       x: (c + 0.5) * TILE,
       y: kind === 'bat' ? (r + 0.5) * TILE : (r + 1) * TILE,
       patrolMin: (minC + 0.5) * TILE,
       patrolMax: (maxC + 0.5) * TILE,
     });
   };
-  const addProp = (kind, c, r) => {
-    props.push({ kind, x: (c + 0.5) * TILE, y: (r + 1) * TILE });
+  const addProp = (kind, c, r) => props.push({ kind, x: (c + 0.5) * TILE, y: (r + 1) * TILE });
+  const addNPC = (id, c, r, facing = 1) => npcs.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE, facing, talked: false });
+  const addLore = (id, c, r) => loreTablets.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE, read: false });
+  const addCrate = (id, c, r, kind = 'crate') => crates.push({ id, kind, x: (c + 0.5) * TILE, y: (r + 1) * TILE, broken: false });
+  const addMush = (c, r, power = -840, color = '#e65573') => mushrooms.push({ x: (c + 0.5) * TILE, y: (r + 1) * TILE, power, squash: 0, color });
+  const addSign = (c, r, label, sub) => signs.push({ x: (c + 0.5) * TILE, y: (r + 1) * TILE, label, sub });
+  const addDrip = (c, r, color, period = 2.4) => drips.push({ x: (c + 0.5) * TILE, y: r * TILE, color, period, timer: Math.random() * period });
+  const addGoldTrail = (pairs, val = 12) => pairs.forEach(([c, r], i) => addItem(`gt_${c}_${r}_${i}`, 'gold', c, r, val));
+  const addMovePlat = (id, c, r, minC, maxC, vx = 76, w = 96) => {
+    movingPlats.push({ id, x: c * TILE, y: r * TILE, w, h: 14, minX: minC * TILE, maxX: maxC * TILE, vx, dir: 1 });
   };
-  const addGoldTrail = (pairs) => {
-    pairs.forEach(([c, r], i) => addItem(`gold_tr_${c}_${r}_${i}`, 'gold', c, r, 10));
+  const addCrumble = (c0, c1, r) => {
+    for (let c = c0; c <= c1; c++) {
+      crumbleBridges.push({ id: `cb_${c}_${r}`, x: c * TILE, y: r * TILE, w: TILE, h: 14, state: 'solid', timer: 0 });
+    }
+  };
+  const addOreCluster = (c, r, t, count = 2) => {
+    for (let i = 0; i < count; i++) set(c + i, r, t);
   };
 
-  // ==================== 1. SURFACE CAMP (Rows 0..27) ====================
+  // ==================== 1. SURFACE CAMP (Rows 0..34, 0m..399m) ====================
   carve(3, 0, WORLD_COLS - 4, SURFACE_ROW - 1);
-  // Grass cap along surface
-  for (let c = 3; c < WORLD_COLS - 3; c++) {
-    set(c, SURFACE_ROW, T.GRASS);
+  for (let c = 3; c < WORLD_COLS - 3; c++) set(c, SURFACE_ROW, T.GRASS);
+
+  // Western cliff hill -> Relic #1: Brass Compass
+  fill(4, 7, 16, 9, T.DIRT);
+  platform(4, 16, 7, T.GRASS);
+  platform(17, 20, 9, T.WOOD_PLAT);
+  addItem('rel_compass', 'relic', 8, 6, 1, 'compass');
+  addItem('surf_gem_w', 'gem', 12, 6, 25);
+
+  // Eastern ridge -> Relic #2: Miner Token
+  fill(76, 8, 92, 9, T.STONE);
+  platform(76, 92, 8, T.GRASS);
+  platform(72, 75, 9, T.WOOD_PLAT);
+  addItem('rel_pick_charm', 'relic', 84, 7, 1, 'pick_charm');
+  addItem('surf_heart_e', 'heart', 88, 7, 30);
+
+  // Camp layout centered near col 44
+  addProp('tent', 31, 9);
+  addNPC('barnaby', 36, 9, 1);
+  addAnvil('anvil_surface', 39, 9);
+  addCP('surface_camp', 44, 9, 'Surface Camp', 0);
+  addProp('sign_down', 49, 9);
+  addProp('headframe', 54, 9);
+  addGoldTrail([[46, 9], [48, 9], [52, 9]]);
+
+  // Entry Shaft down to First Sub-Level (rows 10..26)
+  addShaft(52, 57, 10, 26, 54);
+  addProp('lantern', 53, 14);
+  addProp('lantern', 56, 20);
+  addGoldTrail([[53, 13], [56, 17], [53, 22]]);
+
+  // Surface Sub-Level Hall (rows 20..26, col 20..88)
+  carve(20, 20, 88, 26);
+  platform(26, 38, 24, T.WOOD_PLAT);
+  platform(42, 50, 23, T.WOOD_PLAT);
+  platform(62, 76, 24, T.WOOD_PLAT);
+  addProp('lantern', 32, 23);
+  addProp('lantern', 68, 23);
+  addProp('lantern', 82, 25);
+  addLore('lore_1', 45, 22);
+  addCrate('cr_s1', 48, 26, 'crate');
+  addCrate('cr_s2', 66, 23, 'pot');
+  addCrate('cr_s3', 80, 26, 'crate');
+  addOreCluster(59, 26, T.COPPER_ORE, 2);
+  addOreCluster(72, 26, T.GOLD_ORE, 2);
+  addOreCluster(84, 26, T.COPPER_ORE, 2);
+  // Breakable dirt wall hides Drill weapon chest on West!
+  fill(28, 20, 28, 26, T.BREAK_DIRT);
+  addChest('chest_drill', 23, 26, 'weapon', 'drill', 'Pneumatic Drill');
+  addItem('sub_gem_w', 'gem', 25, 26, 35);
+  addEnemy('e_s_mole1', 'mole', 36, 26, 30, 48);
+  addEnemy('e_s_bat1', 'bat', 70, 21, 60, 82);
+  addDrip(44, 20, '#78b8d6');
+  addDrip(74, 20, '#78b8d6');
+
+  // ==================== 2. UPPER CAVERNS (Rows 35..82, 400m..1,199m) ====================
+  addShaft(76, 81, 26, 44, 78);
+  // Great Roots Hall (rows 38..44, col 14..94)
+  carve(14, 38, 94, 44);
+  fill(32, 38, 34, 40, T.BRICK);
+  fill(60, 38, 62, 40, T.BRICK);
+  platform(18, 30, 42, T.WOOD_PLAT);
+  platform(40, 56, 41, T.WOOD_PLAT);
+  platform(66, 84, 41, T.WOOD_PLAT);
+  addCP('cp_caverns', 52, 44, 'Upper Caverns', 490);
+  addNPC('vera', 56, 44, -1);
+  addSign(58, 44, '400m', 'CAVERNS');
+  addProp('lantern', 24, 41);
+  addProp('lantern', 46, 40);
+  addProp('lantern', 70, 40);
+  addOreCluster(16, 44, T.COPPER_ORE, 2);
+  addOreCluster(88, 44, T.GOLD_ORE, 2);
+  addCrate('cr_c1', 22, 44);
+  addCrate('cr_c2', 74, 40, 'pot');
+  addMush(36, 44, -840, '#e65573');
+  addEnemy('e_c_mole1', 'mole', 26, 44, 16, 40);
+  addEnemy('e_c_bat1', 'bat', 48, 39, 36, 62);
+  addEnemy('e_c_mole2', 'mole', 68, 44, 60, 82);
+
+  // Twin side descents -> West Fossil Wing & East Blaster Wing (rows 52..58)
+  addShaft(20, 25, 44, 58, 22);
+  addShaft(82, 87, 44, 58, 84);
+  carve(8, 52, 98, 58);
+  fill(17, 52, 17, 58, T.BREAK_ROCK);
+  addItem('rel_ammonite', 'relic', 11, 57, 1, 'ammonite');
+  addChest('ch_hp_cav', 13, 58, 'heart_vessel', 25, 'Heart Vessel (+25 HP)');
+  addLore('lore_2', 36, 55);
+  platform(32, 44, 56, T.WOOD_PLAT);
+  platform(58, 72, 55, T.WOOD_PLAT);
+  addCrumble(47, 53, 56);
+  fill(46, 58, 54, 58, T.SPIKE);
+  addChest('ch_blaster', 91, 58, 'weapon', 'blaster', 'Crystal Blaster');
+  addAnvil('anvil_cav', 94, 58);
+  addProp('lantern', 40, 55);
+  addProp('lantern', 64, 54);
+  addProp('lantern', 92, 57);
+  addEnemy('e_c_mole3', 'mole', 30, 58, 24, 42);
+  addEnemy('e_c_bat2', 'bat', 54, 53, 44, 66);
+  addEnemy('e_c_mole4', 'mole', 74, 58, 60, 82);
+  addOreCluster(62, 58, T.GOLD_ORE, 2);
+
+  // Lower Caverns Boss Hall -> Mini-Boss #1: IRON MOLE KING + optional 0-kill Amber Sigil Shrine!
+  addShaft(46, 51, 58, 76, 48);
+  carve(10, 68, 96, 76);
+  fill(20, 68, 20, 76, T.BREAK_DIRT); // Secret side shrine for peaceful 0-kill Amber Sigil!
+  addItem('sig_amber_alt', 'sigil', 14, 75, 1, 'amber');
+  addItem('rel_lantern', 'relic', 12, 71, 1, 'lantern');
+  platform(11, 17, 72, T.WOOD_PLAT);
+  platform(30, 44, 72, T.WOOD_PLAT);
+  platform(60, 74, 72, T.WOOD_PLAT);
+  addProp('lantern', 38, 71);
+  addProp('lantern', 66, 71);
+  addProp('lantern', 88, 75);
+  addMush(25, 76, -860, '#f4b93b');
+  addMush(84, 76, -860, '#f4b93b');
+  addCrate('cr_c3', 34, 71, 'pot');
+  addEnemy('mb_mole_king', 'mole_king', 68, 76, 30, 90);
+  addDrip(42, 68, '#78b8d6');
+
+  // ==================== 3. SUNKEN AQUIFER (Rows 83..136, 1,200m..2,099m) ====================
+  addShaft(78, 83, 76, 96, 80);
+  carve(12, 88, 96, 96);
+  fill(24, 96, 42, 96, T.WATER_TOP);
+  fill(58, 96, 72, 96, T.WATER_TOP);
+  platform(26, 40, 93, T.WOOD_PLAT);
+  platform(60, 70, 93, T.WOOD_PLAT);
+  addCP('cp_aquifer', 50, 96, 'Sunken Aquifer', 1350);
+  addNPC('kael', 54, 96, -1);
+  addSign(56, 96, '1200m', 'AQUIFER');
+  addProp('lantern', 18, 95);
+  addProp('crystal_lg', 46, 96);
+  addProp('crystal_lg', 76, 96);
+  addLore('lore_3', 32, 92);
+  addOreCluster(14, 96, T.COPPER_ORE, 2);
+  addOreCluster(88, 96, T.GOLD_ORE, 2);
+  addCrate('cr_a1', 64, 92, 'pot');
+  addEnemy('e_a_slime1', 'slime', 46, 96, 42, 58);
+  addEnemy('e_a_bat1', 'bat', 68, 90, 52, 82);
+  addDrip(30, 88, '#63e2ff', 1.8);
+  addDrip(66, 88, '#63e2ff', 2.1);
+
+  // Twin Flooded Halls (rows 106..114) -> Coral Lance weapon!
+  addShaft(22, 27, 96, 114, 24);
+  carve(8, 106, 98, 114);
+  fill(32, 113, 78, 114, T.WATER_TOP);
+  addMovePlat('mp_aq1', 38, 111, 34, 52, 80, 104);
+  addMovePlat('mp_aq2', 62, 110, 56, 74, 88, 104);
+  platform(12, 20, 111, T.WOOD_PLAT);
+  platform(82, 94, 111, T.WOOD_PLAT);
+  addChest('ch_lance', 88, 111, 'weapon', 'lance', 'Coral Lance');
+  addItem('rel_conch', 'relic', 14, 110, 1, 'conch');
+  addItem('rel_pearl', 'relic', 56, 108, 1, 'pearl');
+  addLore('lore_4', 86, 114);
+  addOreCluster(12, 114, T.GOLD_ORE, 2);
+  addOreCluster(93, 114, T.GEM_ORE, 2);
+  addEnemy('e_a_slime2', 'slime', 28, 114, 12, 34);
+  addEnemy('e_a_bat2', 'bat', 54, 107, 36, 76);
+
+  // Tidal Basin -> Mini-Boss #2: TIDE LEVIATHAN + Tide Sigil Shrine!
+  addShaft(86, 91, 114, 132, 88);
+  carve(10, 124, 96, 132);
+  fill(18, 124, 18, 132, T.BREAK_ROCK);
+  addItem('sig_tide_alt', 'sigil', 13, 131, 1, 'tide');
+  addChest('ch_hp_aq', 15, 132, 'heart_vessel', 25, 'Heart Vessel (+25 HP)');
+  fill(34, 132, 54, 132, T.WATER_TOP);
+  platform(26, 36, 128, T.WOOD_PLAT);
+  platform(52, 66, 128, T.WOOD_PLAT);
+  addProp('crystal_lg', 32, 132);
+  addProp('crystal_lg', 70, 132);
+  addMush(22, 132, -880, '#45e6d3');
+  addEnemy('mb_tide_slime', 'tide_slime', 68, 132, 26, 90);
+  addDrip(48, 124, '#63e2ff', 1.6);
+
+  // ==================== 4. FUNGAL UNDERGROWTH (Rows 137..190, 2,100m..2,999m) ====================
+  addShaft(30, 35, 132, 150, 32);
+  carve(12, 142, 96, 150);
+  platform(20, 30, 147, T.WOOD_PLAT);
+  platform(42, 56, 146, T.WOOD_PLAT);
+  platform(68, 84, 146, T.WOOD_PLAT);
+  addCP('cp_fungal', 48, 150, 'Fungal Undergrowth', 2250);
+  addNPC('pip', 52, 150, -1);
+  addSign(54, 150, '2100m', 'FUNGAL');
+  addMush(18, 150, -900, '#c978ff');
+  addMush(40, 150, -900, '#57f2b9');
+  addMush(64, 150, -900, '#c978ff');
+  addMush(88, 150, -900, '#57f2b9');
+  addProp('lantern', 46, 145);
+  addProp('lantern', 74, 145);
+  addCrate('cr_f1', 24, 146, 'pot');
+  addOreCluster(14, 150, T.GEM_ORE, 2);
+  addEnemy('e_f_slime1', 'slime', 60, 150, 52, 76);
+  addEnemy('e_f_bat1', 'bat', 76, 143, 62, 92);
+
+  // Mycelium Maze (rows 158..168) -> Spore Staff weapon!
+  addShaft(78, 83, 150, 168, 80);
+  carve(8, 158, 98, 168);
+  platform(12, 24, 164, T.WOOD_PLAT);
+  addCrumble(26, 36, 164);
+  platform(38, 48, 163, T.WOOD_PLAT);
+  addCrumble(50, 58, 163);
+  platform(60, 74, 164, T.WOOD_PLAT);
+  addMush(22, 168, -940, '#c978ff');
+  addMush(44, 168, -940, '#57f2b9');
+  addMush(66, 168, -940, '#c978ff');
+  addChest('ch_spore', 16, 164, 'weapon', 'spore', 'Spore Staff');
+  addItem('rel_spore_orb', 'relic', 43, 162, 1, 'spore_orb');
+  addLore('lore_5', 66, 163);
+  addAnvil('anvil_fungal', 90, 168);
+  addProp('lantern', 18, 163);
+  addProp('lantern', 88, 167);
+  addEnemy('e_f_slime2', 'slime', 32, 168, 14, 48);
+  addEnemy('e_f_bat2', 'bat', 56, 160, 40, 78);
+
+  // Deep Spore Pit (rows 176..184)
+  addShaft(16, 21, 168, 184, 18);
+  carve(10, 176, 94, 184);
+  platform(26, 40, 181, T.WOOD_PLAT);
+  platform(56, 70, 180, T.WOOD_PLAT);
+  addItem('rel_amber_bug', 'relic', 88, 183, 1, 'amber_bug');
+  addChest('ch_hp_fun', 62, 180, 'heart_vessel', 25, 'Heart Vessel (+25 HP)');
+  addOreCluster(46, 184, T.GEM_ORE, 3);
+  addCrate('cr_f2', 32, 180);
+  addCrate('cr_f3', 82, 184, 'pot');
+  addEnemy('e_f_slime3', 'slime', 50, 184, 30, 70);
+  addEnemy('e_f_sal1', 'salamander', 78, 184, 62, 92);
+
+  // ==================== 5. CRYSTAL GROTTO (Rows 191..248, 3,000m..3,949m) ====================
+  addShaft(50, 55, 184, 204, 52);
+  carve(12, 196, 96, 204);
+  platform(18, 32, 201, T.WOOD_PLAT);
+  platform(42, 60, 200, T.WOOD_PLAT);
+  platform(68, 86, 201, T.WOOD_PLAT);
+  addCP('cp_crystal', 52, 204, 'Crystal Grotto', 3120);
+  addNPC('orin', 56, 204, -1);
+  addSign(58, 204, '3000m', 'GROTTO');
+  addProp('crystal_lg', 22, 204);
+  addProp('crystal_lg', 44, 204);
+  addProp('crystal_lg', 76, 204);
+  addLore('lore_6', 25, 200);
+  addOreCluster(14, 204, T.GEM_ORE, 3);
+  addEnemy('e_cr_g1', 'crystal', 74, 204, 64, 90);
+  addEnemy('e_cr_b1', 'bat', 38, 197, 22, 60);
+
+  // Prism Split Cavern (rows 214..222) -> Frost-Crystal Blade!
+  addShaft(20, 25, 204, 222, 22);
+  carve(8, 214, 98, 222);
+  addMovePlat('mp_cr1', 36, 219, 30, 48, 88, 96);
+  addMovePlat('mp_cr2', 62, 218, 56, 76, 96, 96);
+  platform(82, 95, 218, T.WOOD_PLAT);
+  addChest('ch_blade', 88, 218, 'weapon', 'blade', 'Frost-Crystal Blade');
+  addItem('rel_geode', 'relic', 12, 221, 1, 'geode');
+  addItem('rel_prism', 'relic', 52, 216, 1, 'prism');
+  addOreCluster(92, 222, T.GEM_ORE, 2);
+  addCrate('cr_cr1', 28, 222);
+  addEnemy('e_cr_g2', 'crystal', 44, 222, 28, 58);
+  addEnemy('e_cr_g3', 'crystal', 72, 222, 60, 86);
+
+  // Warden Sanctum -> Mini-Boss #3: QUARTZ WARDEN + Prism Sigil Shrine!
+  addShaft(80, 85, 222, 242, 82);
+  carve(10, 232, 96, 242);
+  fill(20, 232, 20, 242, T.BREAK_ROCK);
+  addItem('sig_prism_alt', 'sigil', 14, 241, 1, 'prism');
+  addMush(26, 242, -900, '#5adfff');
+  addMush(88, 242, -900, '#5adfff');
+  platform(32, 46, 237, T.WOOD_PLAT);
+  platform(58, 72, 237, T.WOOD_PLAT);
+  addProp('crystal_lg', 38, 242);
+  addProp('crystal_lg', 68, 242);
+  addEnemy('mb_quartz_warden', 'quartz_warden', 58, 242, 28, 90);
+
+  // ==================== 6. FORGOTTEN CATACOMBS (Rows 249..302, 3,950m..4,849m) ====================
+  addShaft(46, 51, 242, 262, 48);
+  carve(12, 254, 96, 262);
+  platform(22, 38, 259, T.WOOD_PLAT);
+  platform(62, 78, 259, T.WOOD_PLAT);
+  addCP('cp_catacombs', 50, 262, 'Forgotten Catacombs', 4020);
+  addNPC('sol', 54, 262, -1);
+  addSign(56, 262, '3950m', 'CATACOMBS');
+  addProp('lantern', 26, 258);
+  addProp('lantern', 52, 261);
+  addProp('lantern', 72, 258);
+  addLore('lore_7', 30, 258);
+  addOreCluster(14, 262, T.MYTHRIL_ORE, 2);
+  addOreCluster(88, 262, T.MYTHRIL_ORE, 2);
+  addCrate('cr_cat1', 66, 258, 'pot');
+  addEnemy('e_cat_g1', 'crystal', 74, 262, 62, 90);
+  addEnemy('e_cat_s1', 'salamander', 32, 262, 18, 44);
+
+  // Trial Gauntlet (rows 270..278) -> Rune Railgun!
+  addShaft(18, 23, 262, 278, 20);
+  carve(8, 270, 98, 278);
+  fill(28, 278, 76, 278, T.SPIKE);
+  addCrumble(30, 38, 275);
+  addMovePlat('mp_cat1', 42, 275, 40, 56, 98, 96);
+  addCrumble(60, 68, 275);
+  addMovePlat('mp_cat2', 70, 274, 69, 80, 102, 88);
+  platform(82, 95, 275, T.WOOD_PLAT);
+  addChest('ch_rail', 88, 275, 'weapon', 'rail', 'Rune Railgun');
+  addItem('rel_scarab', 'relic', 48, 273, 1, 'scarab');
+  addItem('rel_tablet_gold', 'relic', 92, 274, 1, 'tablet_gold');
+  addLore('lore_8', 12, 277);
+  addEnemy('e_cat_b1', 'bat', 46, 271, 28, 78);
+
+  // Royal Crypt (rows 288..296)
+  addShaft(86, 91, 278, 296, 88);
+  carve(12, 288, 96, 296);
+  addAnvil('anvil_cat', 26, 296);
+  addChest('ch_hp_cat', 18, 296, 'heart_vessel', 25, 'Heart Vessel (+25 HP)');
+  platform(34, 48, 292, T.WOOD_PLAT);
+  platform(58, 72, 292, T.WOOD_PLAT);
+  addProp('lantern', 24, 295);
+  addProp('lantern', 50, 295);
+  addProp('lantern', 76, 295);
+  addOreCluster(40, 296, T.MYTHRIL_ORE, 3);
+  addEnemy('e_cat_s2', 'salamander', 52, 296, 32, 76);
+  addEnemy('e_cat_g2', 'crystal', 70, 296, 56, 84);
+
+  // ==================== 7. VOLCANIC MANTLE (Rows 303..358, 4,850m..5,799m) ====================
+  addShaft(46, 51, 296, 316, 48);
+  carve(12, 308, 96, 316);
+  platform(20, 36, 313, T.WOOD_PLAT);
+  platform(62, 80, 313, T.WOOD_PLAT);
+  addCP('cp_mantle', 50, 316, 'Volcanic Mantle', 4940);
+  addSign(54, 316, '4850m', 'MANTLE');
+  addProp('lantern', 50, 315);
+  addLore('lore_9', 26, 312);
+  addOreCluster(14, 316, T.MYTHRIL_ORE, 2);
+  addEnemy('e_m_slime1', 'slime', 66, 316, 56, 86);
+  addEnemy('e_m_sal1', 'salamander', 32, 316, 18, 46);
+
+  // Great Magma Crossing (rows 324..334) -> Magma Cannon!
+  addShaft(78, 83, 316, 334, 80);
+  carve(8, 324, 98, 334);
+  fill(16, 334, 84, 334, T.LAVA);
+  fill(18, 331, 24, 333, T.OBSIDIAN);
+  fill(34, 330, 41, 333, T.OBSIDIAN);
+  fill(52, 331, 60, 333, T.OBSIDIAN);
+  fill(70, 330, 77, 333, T.OBSIDIAN);
+  addCrumble(26, 32, 331);
+  addMovePlat('mp_man1', 44, 330, 42, 50, 88, 92);
+  addCrumble(62, 68, 331);
+  platform(9, 15, 329, T.WOOD_PLAT);
+  platform(86, 95, 329, T.WOOD_PLAT);
+  addChest('ch_cannon', 90, 329, 'weapon', 'cannon', 'Magma Cannon');
+  addItem('rel_crown', 'relic', 11, 328, 1, 'crown');
+  addItem('rel_ember', 'relic', 56, 329, 1, 'ember');
+  addMush(21, 330, -900, '#ff8a2b');
+  addMush(73, 329, -900, '#ff8a2b');
+  addEnemy('e_m_sal2', 'salamander', 37, 329, 34, 41);
+  addEnemy('e_m_bat1', 'bat', 54, 326, 20, 80);
+
+  // Drake Caldera -> Mini-Boss #4: MAGMA DRAKE + Ember Sigil Shrine!
+  addShaft(10, 15, 334, 352, 12);
+  carve(8, 342, 96, 352);
+  fill(84, 342, 84, 352, T.BREAK_ROCK);
+  addItem('sig_ember_alt', 'sigil', 90, 351, 1, 'ember');
+  platform(26, 40, 348, T.WOOD_PLAT);
+  platform(58, 72, 348, T.WOOD_PLAT);
+  addMush(20, 352, -920, '#ff8a2b');
+  addMush(78, 352, -920, '#ff8a2b');
+  addProp('lantern', 30, 351);
+  addProp('lantern', 70, 351);
+  addEnemy('mb_magma_drake', 'magma_drake', 56, 352, 22, 80);
+  addDrip(44, 342, '#ff8a2b', 1.7);
+
+  // ==================== 8. THE INNER CORE (Rows 359..420, 5,800m..6,371m) ====================
+  addShaft(50, 55, 352, 372, 52);
+  carve(14, 364, 92, 372);
+  addCP('cp_preboss', 52, 372, 'Inner Core Gate', 5880);
+  addAnvil('anvil_core', 38, 372);
+  addSign(58, 372, '5800m', 'INNER CORE');
+  addLore('lore_10', 66, 372);
+  addOreCluster(16, 372, T.MYTHRIL_ORE, 3);
+  addProp('lantern', 36, 371);
+  addProp('lantern', 64, 371);
+
+  // Grand Chute down to the Colossal Molten Core Arena (sealed by the 4-Sigil Gate!)
+  addShaft(50, 56, 372, 386, 53);
+  for (let c = 50; c <= 56; c++) {
+    sealGateTiles.push({ c, r: 375 });
   }
-  // Scenic western cliff hill with Relic #1: Brass Compass
-  fill(4, 7, 13, 9, T.DIRT);
-  platform(4, 13, 7, T.GRASS);
-  platform(14, 16, 9, T.WOOD_PLAT);
-  addItem('relic_compass', 'relic', 8, 6, 1, 'compass');
-  addItem('surf_gem_w', 'gem', 6, 6, 25);
 
-  // Scenic eastern boulders
-  fill(56, 8, 64, 9, T.STONE);
-  platform(56, 64, 8, T.GRASS);
-  addItem('surf_gold_e1', 'gold', 58, 7, 15);
-  addItem('surf_gold_e2', 'gold', 61, 7, 15);
-  addItem('surf_heart_e', 'heart', 63, 7, 30);
+  // Colossal Inner Core Arena (rows 382..398, col 14..94)
+  carve(14, 382, 94, CORE_ROW + 2);
+  fill(14, CORE_ROW + 2, 94, CORE_ROW + 6, T.CORE_STONE);
+  fill(14, CORE_ROW + 2, 18, CORE_ROW + 2, T.LAVA);
+  fill(90, CORE_ROW + 2, 94, CORE_ROW + 2, T.LAVA);
+  fill(19, CORE_ROW + 1, 19, CORE_ROW + 1, T.OBSIDIAN);
+  fill(89, CORE_ROW + 1, 89, CORE_ROW + 1, T.OBSIDIAN);
 
-  // Camp props
-  addProp('tent', 20, 9);
-  addProp('headframe', 41, 9);
-  addProp('sign_down', 36, 9);
-  addAnvil('anvil_surface', 26, 9);
-  addCheckpoint('surface_camp', 31, 9, 'Surface Camp');
-  addGoldTrail([[33, 9], [35, 9], [39, 9]]);
+  platform(24, 36, 392, T.WOOD_PLAT);
+  platform(46, 62, 390, T.WOOD_PLAT);
+  platform(72, 84, 392, T.WOOD_PLAT);
+  platform(34, 46, 386, T.WOOD_PLAT);
+  platform(62, 74, 386, T.WOOD_PLAT);
+  addMovePlat('mp_core', 48, 385, 38, 64, 102, 112);
+  addMush(22, CORE_ROW + 1, -940, '#ffbe3b');
+  addMush(86, CORE_ROW + 1, -940, '#ffbe3b');
+  addProp('lantern', 22, CORE_ROW + 1);
+  addProp('lantern', 86, CORE_ROW + 1);
+  addItem('rel_heart', 'relic', 26, 391, 1, 'heart');
+  addItem('rel_nova_ring', 'relic', 82, 391, 1, 'nova_ring');
+  addItem('core_heart_l', 'heart', 32, 391, 50);
+  addItem('core_heart_r', 'heart', 76, 391, 50);
+  addCrate('cr_core1', 28, CORE_ROW + 1, 'pot');
+  addCrate('cr_core2', 80, CORE_ROW + 1, 'crate');
+  addEnemy('boss_core_golem', 'core_golem', 68, CORE_ROW + 1, 20, 88);
 
-  // Entry mine shaft down (col 39..44, rows 10..20)
-  carve(39, 10, 44, 21);
-  platform(39, 44, 10, T.WOOD_PLAT);
-  platform(39, 44, 15, T.WOOD_PLAT);
-  ladder(42, 10, 24);
-  addProp('lantern', 40, 12);
-  addProp('lantern', 43, 17);
-  addGoldTrail([[40, 13], [43, 14], [40, 18], [43, 19]]);
-
-  // First cavern hall (Surface Sub-level: rows 19..24)
-  carve(19, 19, 63, 24);
-  platform(29, 36, 22, T.WOOD_PLAT);
-  platform(48, 56, 22, T.WOOD_PLAT);
-  addProp('lantern', 27, 21);
-  addProp('lantern', 49, 21);
-  addProp('lantern', 60, 23);
-
-  // Breakable dirt barrier hiding DRILL weapon chest on west side!
-  fill(27, 19, 27, 24, T.BREAK_DIRT);
-  addChest('chest_drill', 22, 24, 'weapon', 'drill', 'Pneumatic Drill');
-  addItem('sub_gem_w', 'gem', 24, 24, 30);
-  addItem('sub_gold_1', 'gold', 31, 21, 15);
-  addItem('sub_gold_2', 'gold', 33, 21, 15);
-  // Gold ore block right along path so player immediately sees breakable glowing ore!
-  set(47, 24, T.GOLD_ORE);
-  set(48, 24, T.GOLD_ORE);
-  set(58, 24, T.GEM_ORE);
-
-  // First enemies (friendly intro pace)
-  addEnemy('e_surf_mole1', 'mole', 34, 24, 29, 41);
-  addEnemy('e_surf_bat1', 'bat', 54, 20, 47, 60);
-
-  // Shaft down into Upper Caverns (col 52..57, rows 24..34)
-  carve(52, 24, 57, 34);
-  platform(52, 57, 25, T.WOOD_PLAT);
-  platform(52, 57, 29, T.WOOD_PLAT);
-  ladder(55, 24, 36);
-  addGoldTrail([[53, 27], [56, 28], [53, 31], [56, 32]]);
-
-  // ==================== 2. UPPER CAVERNS (Rows 29..62) ====================
-  // Great Roots Hall (rows 32..38, col 14..68)
-  carve(14, 32, 68, 38);
-  // Natural brick arch pillars decorative openings + wood bridges
-  fill(28, 32, 30, 34, T.BRICK);
-  fill(46, 32, 48, 34, T.BRICK);
-  platform(18, 26, 36, T.WOOD_PLAT);
-  platform(32, 44, 35, T.WOOD_PLAT);
-  platform(50, 62, 35, T.WOOD_PLAT);
-  addProp('lantern', 21, 35);
-  addProp('lantern', 41, 37);
-  addProp('lantern', 60, 34);
-  addCheckpoint('cp_caverns', 40, 38, 'Upper Caverns');
-  addItem('cav_gold_1', 'gold', 20, 35, 15);
-  addItem('cav_gold_2', 'gold', 22, 35, 15);
-  addItem('cav_gem_1', 'gem', 37, 34, 35);
-  addItem('cav_heart_1', 'heart', 64, 38, 35);
-  set(16, 37, T.GOLD_ORE);
-  set(16, 38, T.GEM_ORE);
-  set(66, 38, T.GOLD_ORE);
-  addEnemy('e_cav_mole1', 'mole', 24, 38, 16, 34);
-  addEnemy('e_cav_bat1', 'bat', 38, 33, 30, 50);
-  addEnemy('e_cav_mole2', 'mole', 58, 38, 49, 65);
-
-  // Two side descents from Great Roots Hall
-  // West shaft -> Relic #2 Ammonite Fossil & Heart Vessel
-  carve(17, 38, 21, 47);
-  platform(17, 21, 39, T.WOOD_PLAT);
-  ladder(19, 38, 47);
-  carve(8, 43, 31, 49);
-  fill(14, 44, 14, 49, T.BREAK_ROCK);
-  addProp('lantern', 24, 45);
-  addItem('relic_ammonite', 'relic', 10, 48, 1, 'ammonite');
-  addChest('chest_hp_cav', 11, 48, 'heart_vessel', 20, 'Heart Vessel (+20 HP)');
-  addEnemy('e_cav_mole_w', 'mole', 26, 49, 17, 30);
-  addItem('cav_gem_w', 'gem', 28, 49, 40);
-
-  // East shaft -> Crystal Blaster weapon & Anvil!
-  carve(59, 38, 63, 47);
-  platform(59, 63, 39, T.WOOD_PLAT);
-  ladder(61, 38, 48);
-  carve(46, 43, 74, 49);
-  platform(48, 56, 47, T.WOOD_PLAT);
-  addProp('lantern', 51, 46);
-  addProp('lantern', 69, 48);
-  addAnvil('anvil_caverns', 68, 49);
-  addChest('chest_blaster', 51, 46, 'weapon', 'blaster', 'Crystal Blaster');
-  addEnemy('e_cav_bat_e', 'bat', 54, 44, 47, 66);
-  set(72, 48, T.GOLD_ORE);
-  set(72, 49, T.GOLD_ORE);
-  // Connecting corridor between west and east at row 46..48
-  carve(31, 45, 46, 49);
-  set(38, 49, T.SPIKE);
-  set(39, 49, T.SPIKE);
-  platform(36, 41, 46, T.WOOD_PLAT);
-  addItem('cav_mid_gem', 'gem', 38, 45, 35);
-
-  // Twin Shafts Chamber (rows 49..62)
-  carve(27, 49, 31, 59);
-  platform(27, 31, 50, T.WOOD_PLAT);
-  ladder(29, 49, 58);
-
-  carve(18, 54, 64, 60);
-  platform(20, 26, 58, T.WOOD_PLAT);
-  platform(34, 46, 57, T.WOOD_PLAT);
-  platform(52, 60, 57, T.WOOD_PLAT);
-  fill(22, 54, 22, 60, T.BREAK_DIRT);
-  addItem('relic_lantern', 'relic', 19, 59, 1, 'lantern');
-  addProp('lantern', 39, 56);
-  addProp('lantern', 56, 56);
-  set(38, 60, T.SPIKE);
-  set(39, 60, T.SPIKE);
-  set(40, 60, T.SPIKE);
-  addItem('cav_bot_gold1', 'gold', 36, 56, 20);
-  addItem('cav_bot_gold2', 'gold', 44, 56, 20);
-  addEnemy('e_cav_bat2', 'bat', 36, 55, 28, 52);
-  addEnemy('e_cav_mole3', 'mole', 56, 60, 44, 62);
-
-  // Shaft down into Crystal Grotto (col 46..51, rows 60..69)
-  carve(46, 60, 51, 69);
-  platform(46, 51, 61, T.WOOD_PLAT);
-  platform(46, 51, 65, T.WOOD_PLAT);
-  ladder(49, 60, 70);
-  addGoldTrail([[47, 63], [50, 64], [47, 67], [50, 68]]);
-
-  // ==================== 3. CRYSTAL GROTTO (Rows 63..98) ====================
-  // Azure Entry Vault (rows 66..72)
-  carve(18, 66, 66, 72);
-  platform(22, 30, 70, T.WOOD_PLAT);
-  platform(36, 48, 69, T.WOOD_PLAT);
-  platform(54, 62, 70, T.WOOD_PLAT);
-  addProp('crystal_lg', 21, 72);
-  addProp('crystal_lg', 35, 72);
-  addProp('crystal_lg', 58, 72);
-  addProp('lantern', 42, 68);
-  addCheckpoint('cp_crystal', 42, 72, 'Crystal Grotto');
-  addItem('cry_gem_1', 'gem', 26, 69, 45);
-  addItem('cry_gem_2', 'gem', 58, 69, 45);
-  set(20, 71, T.GEM_ORE);
-  set(20, 72, T.GEM_ORE);
-  set(64, 72, T.GEM_ORE);
-  addEnemy('e_cry_bat1', 'bat', 30, 67, 20, 44);
-  addEnemy('e_cry_golem1', 'crystal', 54, 72, 46, 64);
-
-  // Descend to Split Crystal Cavern (rows 72..83)
-  carve(23, 72, 27, 81);
-  platform(23, 27, 73, T.WOOD_PLAT);
-  ladder(25, 72, 82);
-  carve(58, 72, 62, 81);
-  platform(58, 62, 73, T.WOOD_PLAT);
-  ladder(60, 72, 82);
-
-  carve(6, 77, 76, 83);
-  // Crystal barrier dividing west relic alcove
-  fill(17, 77, 17, 83, T.BREAK_ROCK);
-  addProp('crystal_lg', 10, 83);
-  addProp('crystal_lg', 40, 83);
-  addProp('crystal_lg', 72, 83);
-  platform(29, 37, 80, T.WOOD_PLAT);
-  platform(41, 49, 79, T.WOOD_PLAT);
-  platform(65, 73, 80, T.WOOD_PLAT);
-  addItem('relic_geode', 'relic', 11, 82, 1, 'geode');
-  addItem('cry_gem_w', 'gem', 13, 82, 50);
-  addChest('chest_blade', 69, 79, 'weapon', 'blade', 'Frost-Crystal Blade');
-  addChest('chest_hp_cry', 33, 79, 'heart_vessel', 20, 'Heart Vessel (+20 HP)');
-  addItem('cry_gold_m1', 'gold', 43, 78, 25);
-  addItem('cry_gold_m2', 'gold', 47, 78, 25);
-  addEnemy('e_cry_golem2', 'crystal', 34, 83, 22, 42);
-  addEnemy('e_cry_golem3', 'crystal', 50, 83, 42, 60);
-  addEnemy('e_cry_bat2', 'bat', 46, 78, 30, 56);
-
-  // Deep Quartz Descent (rows 83..95)
-  carve(38, 83, 43, 92);
-  platform(38, 43, 84, T.WOOD_PLAT);
-  ladder(41, 83, 94);
-  carve(16, 88, 68, 95);
-  platform(20, 30, 93, T.WOOD_PLAT);
-  platform(35, 47, 92, T.WOOD_PLAT);
-  platform(53, 64, 92, T.WOOD_PLAT);
-  addProp('crystal_lg', 29, 95);
-  addProp('crystal_lg', 52, 95);
-  addProp('lantern', 24, 92);
-  addAnvil('anvil_crystal', 24, 95);
-  addItem('relic_prism', 'relic', 61, 91, 1, 'prism');
-  addItem('cry_heart_2', 'heart', 41, 91, 40);
-  set(18, 94, T.GEM_ORE);
-  set(18, 95, T.GOLD_ORE);
-  set(66, 94, T.GEM_ORE);
-  set(66, 95, T.GEM_ORE);
-  set(49, 95, T.SPIKE);
-  set(50, 95, T.SPIKE);
-  addEnemy('e_cry_bat3', 'bat', 30, 89, 18, 42);
-  addEnemy('e_cry_golem4', 'crystal', 56, 95, 51, 66);
-
-  // Chute down into Volcanic Mantle (col 31..36, rows 95..106)
-  carve(31, 95, 36, 106);
-  platform(31, 36, 96, T.WOOD_PLAT);
-  platform(31, 36, 100, T.WOOD_PLAT);
-  ladder(34, 95, 106);
-  addGoldTrail([[32, 98], [35, 99], [32, 102], [35, 103]]);
-
-  // ==================== 4. VOLCANIC MANTLE (Rows 99..136) ====================
-  // Basalt Overlook (rows 102..108)
-  carve(18, 102, 66, 108);
-  platform(22, 32, 106, T.WOOD_PLAT);
-  platform(42, 54, 106, T.WOOD_PLAT);
-  addProp('lantern', 36, 107);
-  addCheckpoint('cp_mantle', 36, 108, 'Volcanic Mantle');
-  addItem('man_gold_1', 'gold', 25, 105, 30);
-  addItem('man_gem_1', 'gem', 48, 105, 55);
-  addEnemy('e_man_slime1', 'slime', 46, 108, 40, 58);
-  addEnemy('e_man_sal1', 'salamander', 58, 108, 48, 64);
-
-  // Descend to Magma Crossing (rows 108..120)
-  carve(56, 108, 61, 117);
-  platform(56, 61, 109, T.WOOD_PLAT);
-  ladder(59, 108, 116);
-
-  carve(8, 111, 74, 119);
-  // Bubbling lava river across floor!
-  fill(16, 119, 64, 119, T.LAVA);
-  // Solid basalt/obsidian stepping islands above lava
-  fill(18, 117, 23, 118, T.OBSIDIAN);
-  fill(29, 116, 35, 118, T.OBSIDIAN);
-  fill(41, 117, 46, 118, T.OBSIDIAN);
-  fill(51, 116, 56, 118, T.OBSIDIAN);
-  // High west relic shelf & east weapon shrine
-  platform(9, 15, 114, T.WOOD_PLAT);
-  platform(65, 72, 114, T.WOOD_PLAT);
-  platform(23, 29, 114, T.WOOD_PLAT);
-  platform(36, 41, 114, T.WOOD_PLAT);
-  addItem('relic_crown', 'relic', 11, 113, 1, 'crown');
-  addChest('chest_cannon', 69, 113, 'weapon', 'cannon', 'Magma Cannon');
-  addProp('lantern', 68, 113);
-  addProp('lantern', 12, 113);
-  addItem('man_gem_m1', 'gem', 32, 115, 60);
-  addItem('man_heart_m1', 'heart', 44, 116, 45);
-  addEnemy('e_man_bat1', 'bat', 28, 112, 16, 46);
-  addEnemy('e_man_slime2', 'slime', 32, 115, 29, 35);
-  addEnemy('e_man_sal2', 'salamander', 53, 115, 51, 56);
-
-  // Drop shaft to Obsidian Foundry (col 10..15, rows 119..132)
-  carve(10, 119, 15, 132);
-  platform(10, 15, 120, T.WOOD_PLAT);
-  platform(10, 15, 125, T.WOOD_PLAT);
-  ladder(13, 119, 132);
-
-  // Obsidian Foundry (rows 124..133, col 15..66)
-  carve(15, 125, 66, 133);
-  platform(22, 32, 130, T.WOOD_PLAT);
-  platform(36, 44, 129, T.WOOD_PLAT);
-  platform(46, 54, 127, T.WOOD_PLAT);
-  platform(55, 62, 129, T.WOOD_PLAT);
-  addProp('lantern', 26, 132);
-  addProp('lantern', 40, 132);
-  addProp('lantern', 59, 128);
-  addAnvil('anvil_mantle', 26, 133);
-  addCheckpoint('cp_preboss', 40, 133, 'Core Gate');
-  addItem('relic_ember', 'relic', 50, 126, 1, 'ember');
-  addChest('chest_hp_man', 59, 128, 'heart_vessel', 20, 'Heart Vessel (+20 HP)');
-  set(63, 132, T.GEM_ORE);
-  set(63, 133, T.GEM_ORE);
-  addEnemy('e_man_slime3', 'slime', 48, 133, 44, 58);
-  addEnemy('e_man_sal3', 'salamander', 32, 133, 28, 39);
-
-  // Grand Chute down to the Molten Core Arena! (col 39..45, rows 133..149)
-  carve(39, 133, 45, 148);
-  platform(39, 45, 134, T.WOOD_PLAT);
-  platform(39, 45, 140, T.WOOD_PLAT);
-  ladder(42, 133, 148);
-  addGoldTrail([[40, 137], [44, 138], [40, 142], [44, 143]]);
-
-  // ==================== 5. THE MOLTEN CORE ARENA (Rows 146..165) ====================
-  carve(14, 146, 70, CORE_ROW + 2);
-  // Solid core-stone floor across the boss arena
-  fill(14, CORE_ROW + 2, 70, CORE_ROW + 6, T.CORE_STONE);
-  // Decorative side lava moats with safe raised edges
-  fill(14, CORE_ROW + 2, 16, CORE_ROW + 2, T.LAVA);
-  fill(68, CORE_ROW + 2, 70, CORE_ROW + 2, T.LAVA);
-  fill(17, CORE_ROW + 1, 17, CORE_ROW + 1, T.OBSIDIAN);
-  fill(67, CORE_ROW + 1, 67, CORE_ROW + 1, T.OBSIDIAN);
-
-  // Strategic arena combat platforms (for dodging shockwaves & firebeams!)
-  platform(21, 29, 155, T.WOOD_PLAT);
-  platform(37, 47, 153, T.WOOD_PLAT);
-  platform(55, 63, 155, T.WOOD_PLAT);
-  platform(28, 36, 150, T.WOOD_PLAT);
-  platform(48, 56, 150, T.WOOD_PLAT);
-
-  addProp('lantern', 20, CORE_ROW + 1);
-  addProp('lantern', 64, CORE_ROW + 1);
-  addItem('relic_heart', 'relic', 22, 154, 1, 'heart');
-  addItem('core_heart_l', 'heart', 25, 154, 50);
-  addItem('core_heart_r', 'heart', 59, 154, 50);
-  addItem('core_gem_top', 'gem', 42, 152, 100);
-
-  // BOSS: CORE GOLEM!
-  addEnemy('boss_core_golem', 'core_golem', 56, CORE_ROW + 1, 19, 65);
-
-  // ==================== FIX: RE-STAMP ALL 13 SHAFT LADDERS TO CHAMBER FLOORS ====================
-  // Earlier carve() calls for lower chambers overwrote the lower half of shaft ladders with AIR.
-  // Re-applying them AFTER all carving ensures every ladder runs unbroken down to the floor!
-  const allLadders = [
-    [42, 10, 24],  // Surface -> First Hall
-    [55, 24, 38],  // First Hall -> Great Roots Hall
-    [19, 38, 49],  // Great Roots -> West Alcove
-    [61, 38, 49],  // Great Roots -> East Blaster/Anvil
-    [29, 49, 60],  // West Corridor -> Twin Shafts
-    [49, 60, 72],  // Twin Shafts -> Crystal Entry Vault
-    [25, 72, 83],  // Crystal Vault -> Split Cavern West
-    [60, 72, 83],  // Crystal Vault -> Split Cavern East
-    [41, 83, 95],  // Split Cavern -> Deep Quartz Descent
-    [34, 95, 108], // Quartz Descent -> Basalt Overlook
-    [59, 108, 118],// Basalt Overlook -> Magma Crossing (island safe edge)
-    [13, 119, 133],// Magma Crossing -> Obsidian Foundry
-    [42, 133, CORE_ROW + 1], // Core Gate -> Molten Core Arena floor
-  ];
-  for (const [c, r0, r1] of allLadders) {
+  // ==================== RE-STAMP ALL SHAFT LADDERS & SEAL GATE AFTER ALL CARVING ====================
+  for (const [c, r0, r1] of shaftLadders) {
     for (let r = r0; r <= r1; r++) {
-      if (get(c, r) === T.AIR || get(c, r) === T.WOOD_PLAT || get(c, r) === T.GRASS) {
+      const t = get(c, r);
+      if (t === T.AIR || t === T.WOOD_PLAT || t === T.GRASS || t === T.WATER_TOP) {
         set(c, r, T.LADDER);
       }
     }
   }
+  for (const { c, r } of sealGateTiles) {
+    set(c, r, T.SEAL_GATE);
+  }
 
-  // ==================== 6. ADVENTURE 2.0 WORLD OBJECTS ====================
-  const npcs = [
-    { id: 'barnaby', x: 24.5 * TILE, y: 10 * TILE, facing: 1, talked: false },
-    { id: 'vera', x: 44.5 * TILE, y: 39 * TILE, facing: -1, talked: false },
-    { id: 'orin', x: 46.5 * TILE, y: 73 * TILE, facing: -1, talked: false },
-  ];
-
-  const loreTablets = [
-    { id: 'lore_1', x: 35.5 * TILE, y: 22 * TILE, read: false },
-    { id: 'lore_2', x: 55.5 * TILE, y: 35 * TILE, read: false },
-    { id: 'lore_3', x: 25.5 * TILE, y: 70 * TILE, read: false },
-    { id: 'lore_4', x: 24.5 * TILE, y: 106 * TILE, read: false },
-    { id: 'lore_5', x: 49.5 * TILE, y: 127 * TILE, read: false },
-  ];
-
-  const crates = [
-    { id: 'cr_1', c: 38, r: 24, kind: 'crate' },
-    { id: 'cr_2', c: 50, r: 21, kind: 'pot' },
-    { id: 'cr_3', c: 59, r: 24, kind: 'crate' },
-    { id: 'cr_4', c: 21, r: 38, kind: 'crate' },
-    { id: 'cr_5', c: 52, r: 34, kind: 'pot' },
-    { id: 'cr_6', c: 66, r: 49, kind: 'crate' },
-    { id: 'cr_7', c: 25, r: 60, kind: 'pot' },
-    { id: 'cr_8', c: 28, r: 72, kind: 'crate' },
-    { id: 'cr_9', c: 66, r: 83, kind: 'pot' },
-    { id: 'cr_10', c: 30, r: 95, kind: 'crate' },
-    { id: 'cr_11', c: 26, r: 108, kind: 'pot' },
-    { id: 'cr_12', c: 21, r: 133, kind: 'crate' },
-    { id: 'cr_13', c: 22, r: CORE_ROW + 1, kind: 'pot' },
-    { id: 'cr_14', c: 62, r: CORE_ROW + 1, kind: 'crate' },
-  ].map((cr) => ({
-    id: cr.id,
-    kind: cr.kind,
-    x: (cr.c + 0.5) * TILE,
-    y: (cr.r + 1) * TILE,
-    broken: false,
-  }));
-
-  const mushrooms = [
-    { x: 29.5 * TILE, y: 39 * TILE, power: -820, squash: 0, color: '#e65573' },
-    { x: 63.5 * TILE, y: 39 * TILE, power: -820, squash: 0, color: '#e65573' },
-    { x: 28.5 * TILE, y: 84 * TILE, power: -880, squash: 0, color: '#4ed2f5' },
-    { x: 54.5 * TILE, y: 84 * TILE, power: -860, squash: 0, color: '#4ed2f5' },
-    { x: 20.5 * TILE, y: 117 * TILE, power: -840, squash: 0, color: '#ff8a2b' },
-    { x: 54.5 * TILE, y: 116 * TILE, power: -840, squash: 0, color: '#ff8a2b' },
-    { x: 19.5 * TILE, y: (CORE_ROW + 2) * TILE, power: -900, squash: 0, color: '#ffbe3b' },
-    { x: 65.5 * TILE, y: (CORE_ROW + 2) * TILE, power: -900, squash: 0, color: '#ffbe3b' },
-  ];
-
-  const movingPlats = [
-    { id: 'mp_cav', x: 35 * TILE, y: 55.5 * TILE, w: 96, h: 14, minX: 30 * TILE, maxX: 46 * TILE, minY: 55.5 * TILE, maxY: 55.5 * TILE, vx: 68, vy: 0, dir: 1 },
-    { id: 'mp_cry', x: 51 * TILE, y: 80.5 * TILE, w: 96, h: 14, minX: 48 * TILE, maxX: 61 * TILE, minY: 80.5 * TILE, maxY: 80.5 * TILE, vx: 82, vy: 0, dir: 1 },
-    { id: 'mp_man', x: 58 * TILE, y: 117 * TILE, w: 96, h: 14, minX: 56 * TILE, maxX: 63 * TILE, minY: 117 * TILE, maxY: 117 * TILE, vx: 72, vy: 0, dir: 1 },
-    { id: 'mp_core', x: 40 * TILE, y: 148 * TILE, w: 110, h: 14, minX: 30 * TILE, maxX: 51 * TILE, minY: 148 * TILE, maxY: 148 * TILE, vx: 94, vy: 0, dir: 1 },
-  ];
-
-  const crumbleBridges = [
-    // Over spikes in Twin Shafts
-    { c: 38, r: 58 }, { c: 39, r: 58 }, { c: 40, r: 58 },
-    // Over lava river gaps in Magma Crossing
-    { c: 25, r: 117 }, { c: 26, r: 117 }, { c: 27, r: 117 },
-    { c: 37, r: 117 }, { c: 38, r: 117 }, { c: 39, r: 117 },
-    { c: 48, r: 117 }, { c: 49, r: 117 },
-  ].map((b, idx) => ({
-    id: `cb_${idx}`,
-    x: b.c * TILE,
-    y: b.r * TILE,
-    w: TILE,
-    h: 14,
-    state: 'solid', // solid | shake | gone
-    timer: 0,
-  }));
-
-  const elevators = [
-    { id: 'surface_camp', x: 34.5 * TILE, y: 10 * TILE, label: 'Surface Camp', depth: 0 },
-    { id: 'cp_caverns', x: 37.5 * TILE, y: 39 * TILE, label: 'Upper Caverns', depth: 420 },
-    { id: 'cp_crystal', x: 39.5 * TILE, y: 73 * TILE, label: 'Crystal Grotto', depth: 1180 },
-    { id: 'cp_mantle', x: 33.5 * TILE, y: 109 * TILE, label: 'Volcanic Mantle', depth: 1960 },
-    { id: 'cp_preboss', x: 37.5 * TILE, y: 134 * TILE, label: 'Core Gate', depth: 2480 },
-  ];
-
-  const signs = [
-    { x: 42.5 * TILE, y: 39 * TILE, label: '350m', sub: 'CAVERNS' },
-    { x: 44.5 * TILE, y: 73 * TILE, label: '950m', sub: 'GROTTO' },
-    { x: 39.5 * TILE, y: 109 * TILE, label: '1650m', sub: 'MANTLE' },
-    { x: 43.5 * TILE, y: 134 * TILE, label: '2450m', sub: 'CORE' },
-  ];
-
-  const drips = [
-    { x: 33 * TILE, y: 19 * TILE, color: '#78b8d6', period: 2.2, timer: 0.4 },
-    { x: 47 * TILE, y: 19 * TILE, color: '#78b8d6', period: 2.8, timer: 1.1 },
-    { x: 26 * TILE, y: 32 * TILE, color: '#78b8d6', period: 2.4, timer: 0.8 },
-    { x: 52 * TILE, y: 32 * TILE, color: '#78b8d6', period: 3.0, timer: 1.6 },
-    { x: 32 * TILE, y: 66 * TILE, color: '#63e2ff', period: 1.9, timer: 0.5 },
-    { x: 54 * TILE, y: 66 * TILE, color: '#63e2ff', period: 2.5, timer: 1.3 },
-    { x: 28 * TILE, y: 111 * TILE, color: '#ff8a2b', period: 1.8, timer: 0.3 },
-    { x: 48 * TILE, y: 111 * TILE, color: '#ff8a2b', period: 2.2, timer: 1.2 },
-    { x: 30 * TILE, y: 146 * TILE, color: '#ffaa3b', period: 2.0, timer: 0.7 },
-    { x: 56 * TILE, y: 146 * TILE, color: '#ffaa3b', period: 2.4, timer: 1.4 },
-  ];
-
-  const butterflies = Array.from({ length: 7 }, (_, i) => ({
-    x: (16 + i * 6.5) * TILE,
+  const butterflies = Array.from({ length: 8 }, (_, i) => ({
+    x: (22 + i * 7) * TILE,
     y: (6.2 + (i % 3) * 0.9) * TILE,
     baseY: (6.2 + (i % 3) * 0.9) * TILE,
     vx: (i % 2 === 0 ? 1 : -1) * (18 + (i % 3) * 8),
@@ -576,7 +562,7 @@ export function buildWorld() {
     cols: WORLD_COLS,
     rows: WORLD_ROWS,
     tiles,
-    spawnX: 29.5 * TILE,
+    spawnX: 42.5 * TILE,
     spawnY: 9.8 * TILE,
     checkpoints,
     anvils,
@@ -594,7 +580,8 @@ export function buildWorld() {
     signs,
     drips,
     butterflies,
-    coreShardSpot: { x: 42.5 * TILE, y: (CORE_ROW + 0.2) * TILE },
-    arenaBounds: { minX: 18 * TILE, maxX: 66 * TILE, minY: 146 * TILE, maxY: (CORE_ROW + 3) * TILE },
+    sealGateTiles,
+    coreShardSpot: { x: 54.5 * TILE, y: (CORE_ROW + 0.2) * TILE },
+    arenaBounds: { minX: 19 * TILE, maxX: 89 * TILE, minY: 382 * TILE, maxY: (CORE_ROW + 3) * TILE },
   };
 }

@@ -1,66 +1,50 @@
-import { T, TILE, isSolidTile } from './config.js?v=9';
+import { T, TILE, isSolidTile } from './config.js?v=10';
 
 export const EVENT_DEFS = {
   gold_rush: {
-    id: 'gold_rush',
-    title: 'GOLD RUSH!',
-    subtitle: 'Bonus nuggets & gems raining down!',
-    icon: '★',
-    color: '#f7c348',
-    duration: 10,
+    id: 'gold_rush', title: 'GOLD RUSH!', subtitle: 'Bonus nuggets & gems raining down!',
+    icon: '★', color: '#f7c348', duration: 11,
   },
   cave_tremor: {
-    id: 'cave_tremor',
-    title: 'CAVE TREMOR!',
-    subtitle: 'Dodge or smash falling boulders (+15g)!',
-    icon: '⚠',
-    color: '#e85833',
-    duration: 10,
+    id: 'cave_tremor', title: 'CAVE TREMOR!', subtitle: 'Dodge or smash falling boulders (+20g)!',
+    icon: '⚠', color: '#e85833', duration: 10,
   },
   supply_drop: {
-    id: 'supply_drop',
-    title: 'SUPPLY DROP!',
-    subtitle: 'Grab the crate for Heal, Gold & Overdrive!',
-    icon: '📦',
-    color: '#73e08f',
-    duration: 18,
+    id: 'supply_drop', title: 'SUPPLY DROP!', subtitle: 'Grab the crate for Heal, Potion & Overdrive!',
+    icon: '📦', color: '#73e08f', duration: 18,
   },
   crystal_bloom: {
-    id: 'crystal_bloom',
-    title: 'CRYSTAL BLOOM!',
-    subtitle: 'Luminous spores restore HP & Energy!',
-    icon: '✨',
-    color: '#5adfff',
-    duration: 12,
+    id: 'crystal_bloom', title: 'CRYSTAL BLOOM!', subtitle: 'Luminous spores restore HP & Energy!',
+    icon: '✨', color: '#5adfff', duration: 12,
+  },
+  spore_surge: {
+    id: 'spore_surge', title: 'SPORE SURGE!', subtitle: 'Floating violet pollen restores stamina & speed!',
+    icon: '🍄', color: '#c978ff', duration: 12,
+  },
+  meteor_shower: {
+    id: 'meteor_shower', title: 'MYTHRIL RAIN!', subtitle: 'Rare starlit ore fragments shower the vault!',
+    icon: '☄', color: '#62c4ff', duration: 11,
   },
   magma_geyser: {
-    id: 'magma_geyser',
-    title: 'MAGMA SURGE!',
-    subtitle: 'Ride warm vents sky-high — dodge red cores!',
-    icon: '🌋',
-    color: '#ff8a2b',
-    duration: 11,
+    id: 'magma_geyser', title: 'MAGMA SURGE!', subtitle: 'Ride warm vents sky-high — dodge red cores!',
+    icon: '🌋', color: '#ff8a2b', duration: 11,
   },
   core_pulse: {
-    id: 'core_pulse',
-    title: 'CORE PULSE!',
-    subtitle: 'Golden energy boosts speed & dash regen!',
-    icon: '☀',
-    color: '#ffe066',
-    duration: 12,
+    id: 'core_pulse', title: 'CORE PULSE!', subtitle: 'Golden energy boosts speed & dash regen!',
+    icon: '☀', color: '#ffe066', duration: 12,
   },
 };
 
 export class EventManager {
   constructor() {
-    this.active = null;       // { id, timer, duration, tickTimer }
-    this.cooldown = 9;        // First special event arrives quickly so gameplay feels exciting!
+    this.active = null;
+    this.cooldown = 9;
     this.triggeredBiomes = new Set();
-    this.boulders = [];       // falling rocks + ceiling warnings
-    this.supplyCrates = [];   // parachuting care packages
-    this.geysers = [];        // floor magma/steam thermal vents
-    this.fireflies = [];      // luminous bloom particles
-    this.pulseRings = [];     // giant world-space core pulse rings
+    this.boulders = [];
+    this.supplyCrates = [];
+    this.geysers = [];
+    this.fireflies = [];
+    this.pulseRings = [];
     this.lastEventId = null;
   }
 
@@ -79,12 +63,14 @@ export class EventManager {
   onBiomeEntered(biomeId, game) {
     if (this.triggeredBiomes.has(biomeId)) return;
     this.triggeredBiomes.add(biomeId);
-    // Guaranteed landmark special event on first visit to each stratum!
     if (biomeId === 'surface') return;
     if (this.active) return;
     const map = {
       caverns: 'gold_rush',
+      aquifer: 'supply_drop',
+      fungal: 'spore_surge',
       crystal: 'crystal_bloom',
+      catacombs: 'meteor_shower',
       mantle: 'magma_geyser',
       core: 'core_pulse',
     };
@@ -94,10 +80,13 @@ export class EventManager {
 
   pickRandomForBiome(biomeId) {
     let pool = ['gold_rush', 'supply_drop', 'crystal_bloom'];
-    if (biomeId === 'caverns') pool = ['gold_rush', 'cave_tremor', 'supply_drop', 'crystal_bloom'];
-    else if (biomeId === 'crystal') pool = ['crystal_bloom', 'gold_rush', 'cave_tremor', 'supply_drop'];
-    else if (biomeId === 'mantle') pool = ['magma_geyser', 'cave_tremor', 'supply_drop', 'gold_rush'];
-    else if (biomeId === 'core') pool = ['core_pulse', 'supply_drop', 'magma_geyser', 'gold_rush'];
+    if (biomeId === 'caverns') pool = ['gold_rush', 'cave_tremor', 'supply_drop'];
+    else if (biomeId === 'aquifer') pool = ['supply_drop', 'crystal_bloom', 'gold_rush', 'cave_tremor'];
+    else if (biomeId === 'fungal') pool = ['spore_surge', 'supply_drop', 'gold_rush', 'crystal_bloom'];
+    else if (biomeId === 'crystal') pool = ['crystal_bloom', 'meteor_shower', 'gold_rush', 'cave_tremor'];
+    else if (biomeId === 'catacombs') pool = ['meteor_shower', 'cave_tremor', 'supply_drop', 'gold_rush'];
+    else if (biomeId === 'mantle') pool = ['magma_geyser', 'cave_tremor', 'meteor_shower', 'supply_drop'];
+    else if (biomeId === 'core') pool = ['core_pulse', 'supply_drop', 'magma_geyser', 'meteor_shower'];
     const filtered = pool.filter((id) => id !== this.lastEventId);
     const list = filtered.length ? filtered : pool;
     return list[Math.floor(Math.random() * list.length)];
@@ -248,13 +237,20 @@ export class EventManager {
           });
         }
         game.shake(3.5);
-      } else if (this.active.id === 'crystal_bloom') {
-        p.hp = Math.min(p.maxHp, p.hp + 1.5 * dt);
-        p.energy = Math.min(p.maxEnergy, p.energy + 18 * dt);
+      } else if (this.active.id === 'crystal_bloom' || this.active.id === 'spore_surge') {
+        p.hp = Math.min(p.maxHp, p.hp + (this.active.id === 'crystal_bloom' ? 1.5 : 0.8) * dt);
+        p.energy = Math.min(p.maxEnergy, p.energy + 22 * dt);
         if (this.active.tickTimer <= 0) {
-          this.active.tickTimer = 0.9;
-          this.spawnFireflies(game, 5);
+          this.active.tickTimer = 0.85;
+          this.spawnFireflies(game, 6);
         }
+      } else if (this.active.id === 'meteor_shower' && this.active.tickTimer <= 0) {
+        this.active.tickTimer = 0.82;
+        const mx = p.x + (Math.random() - 0.5) * 420;
+        const my = this.findOpenAirAbove(game, mx, p.y - 20, 190);
+        const isBig = Math.random() < 0.3;
+        game.spawnDrop(mx, my, isBig ? 'gem' : 'gold', isBig ? 65 : 28);
+        game.particles.burst(mx, my, 5, '#62c4ff', 100, 0.38, 3, 80);
       } else if (this.active.id === 'magma_geyser' && this.active.tickTimer <= 0) {
         this.active.tickTimer = 2.6;
         this.spawnGeysers(game, 3);

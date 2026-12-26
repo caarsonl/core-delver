@@ -1,4 +1,4 @@
-import { T } from './config.js?v=9';
+import { T } from './config.js?v=10';
 
 // Handcrafted 24x24 native pixel-art tiles (drawn with imageSmoothingEnabled=false at 48x48 = crisp 2x classic pixels!)
 const P = 24;
@@ -414,6 +414,123 @@ function buildCrackOverlay(stage = 1) {
   return c;
 }
 
+function buildLimestone(variant = 0) {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(907 + variant * 59);
+  px(ctx, 0, 0, P, P, '#3b5c63');
+  drawSpeckle(ctx, r, 24, '#2b474d', 3);
+  drawSpeckle(ctx, r, 16, '#4f7a82', 2);
+  px(ctx, 0, 0, P, 1, '#6ba3ad');
+  px(ctx, 0, P - 1, P, 1, '#1d3236');
+  // Damp teal aquifer algae veins
+  px(ctx, 2, 1, 5, 2, '#3a9c8e');
+  px(ctx, 13, 12, 4, 2, '#2d8075');
+  if (variant === 1) {
+    px(ctx, 7, 7, 3, 2, '#78c9c2');
+    px(ctx, 16, 4, 2, 3, '#22383d');
+  }
+  return c;
+}
+
+function buildFungalRock(variant = 0) {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(941 + variant * 71);
+  px(ctx, 0, 0, P, P, '#322247');
+  drawSpeckle(ctx, r, 22, '#221533', 3);
+  drawSpeckle(ctx, r, 16, '#473163', 2);
+  px(ctx, 0, 0, P, 1, '#694a8f');
+  px(ctx, 0, P - 1, P, 1, '#170d24');
+  // Glowing bioluminescent spore flecks
+  const ox = variant === 0 ? 5 : 13;
+  px(ctx, ox, 6, 3, 2, '#b96bff');
+  px(ctx, ox + 1, 6, 1, 1, '#f0d4ff');
+  px(ctx, (ox + 10) % 20, 16, 2, 2, '#57f2b9');
+  px(ctx, (ox + 10) % 20, 16, 1, 1, '#dcfff2');
+  return c;
+}
+
+function buildCatacombBrick() {
+  const { c, ctx } = makeCanvas();
+  px(ctx, 0, 0, P, P, '#261e16');
+  const drawB = (x, y, w, h) => {
+    px(ctx, x, y, w, h, '#594838');
+    px(ctx, x, y, w, 1, '#826b54');
+    px(ctx, x, y + h - 1, w, 1, '#362b21');
+  };
+  drawB(1, 1, 10, 6);
+  drawB(12, 1, 11, 6);
+  drawB(0, 8, 5, 7);
+  drawB(6, 8, 11, 7);
+  drawB(18, 8, 6, 7);
+  drawB(1, 16, 11, 7);
+  drawB(13, 16, 10, 7);
+  // Ancient gilded trim inset!
+  px(ctx, 0, 7, P, 1, '#b88b35');
+  px(ctx, 9, 10, 5, 2, '#e8be5a');
+  px(ctx, 10, 10, 3, 1, '#fff3b8');
+  return c;
+}
+
+function buildCopperOre() {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(853);
+  px(ctx, 0, 0, P, P, '#4e4847');
+  drawSpeckle(ctx, r, 18, '#3b3534', 2);
+  drawSpeckle(ctx, r, 12, '#69605f', 2);
+  px(ctx, 0, 0, P, 1, '#7a706f');
+  px(ctx, 0, P - 1, P, 1, '#262120');
+  const veins = [[4, 5, 5, 4], [14, 7, 5, 5], [8, 15, 6, 4]];
+  for (const [x, y, w, h] of veins) {
+    px(ctx, x, y, w, h, '#99471f');
+    px(ctx, x, y, w - 1, h - 1, '#e07a3f');
+    px(ctx, x + 1, y + 1, Math.max(1, w - 3), 1, '#ffc89e');
+  }
+  return c;
+}
+
+function buildMythrilOre() {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(887);
+  px(ctx, 0, 0, P, P, '#262b3d');
+  drawSpeckle(ctx, r, 20, '#191d2b', 2);
+  drawSpeckle(ctx, r, 14, '#38415c', 2);
+  px(ctx, 0, 0, P, 1, '#4f5d85');
+  px(ctx, 0, P - 1, P, 1, '#11141f');
+  const stars = [[4, 4, 5, 5], [13, 6, 6, 5], [7, 14, 7, 5]];
+  for (const [x, y, w, h] of stars) {
+    px(ctx, x, y, w, h, '#2864ab');
+    px(ctx, x + 1, y + 1, w - 2, h - 2, '#62c4ff');
+    px(ctx, x + 1, y + 1, 2, 1, '#ffffff');
+  }
+  return c;
+}
+
+function buildWater(frame = 0) {
+  const { c, ctx } = makeCanvas();
+  const off = frame * 4;
+  px(ctx, 0, 0, P, P, 'rgba(32, 142, 178, 0.58)');
+  px(ctx, 0, 0, P, 4, 'rgba(105, 224, 245, 0.72)');
+  for (let x = 0; x < P; x += 6) {
+    px(ctx, (x + off) % P, 1, 3, 1, 'rgba(220, 252, 255, 0.9)');
+    px(ctx, (x + off + 2) % P, 10, 4, 1, 'rgba(140, 232, 250, 0.4)');
+    px(ctx, (x + off * 2) % P, 18, 3, 1, 'rgba(140, 232, 250, 0.3)');
+  }
+  return c;
+}
+
+function buildSealGate(frame = 0) {
+  const { c, ctx } = makeCanvas();
+  px(ctx, 0, 0, P, P, '#24182e');
+  px(ctx, 1, 1, P - 2, P - 2, '#3b2152');
+  const glow = frame === 0 ? '#ffd866' : '#8ef5ff';
+  px(ctx, 4, 2, 2, P - 4, glow);
+  px(ctx, P - 6, 2, 2, P - 4, glow);
+  px(ctx, 8, 8, 8, 8, '#190e24');
+  px(ctx, 10, 10, 4, 4, glow);
+  px(ctx, 11, 11, 2, 2, '#ffffff');
+  return c;
+}
+
 export function buildTileAtlas() {
   return {
     [T.DIRT]: [buildDirt(0), buildDirt(1)],
@@ -424,14 +541,21 @@ export function buildTileAtlas() {
     [T.BASALT]: [buildBasalt(0), buildBasalt(1)],
     [T.OBSIDIAN]: [buildObsidian()],
     [T.CORE_STONE]: [buildCoreStone(0), buildCoreStone(1)],
+    [T.LIMESTONE]: [buildLimestone(0), buildLimestone(1)],
+    [T.FUNGAL_ROCK]: [buildFungalRock(0), buildFungalRock(1)],
+    [T.CATACOMB_BRICK]: [buildCatacombBrick()],
     [T.BREAK_DIRT]: [buildBreakDirt()],
     [T.BREAK_ROCK]: [buildBreakRock()],
+    [T.COPPER_ORE]: [buildCopperOre()],
     [T.GOLD_ORE]: [buildGoldOre()],
     [T.GEM_ORE]: [buildGemOre()],
+    [T.MYTHRIL_ORE]: [buildMythrilOre()],
     [T.WOOD_PLAT]: [buildWoodPlat()],
     [T.LADDER]: [buildLadder()],
     [T.SPIKE]: [buildSpike()],
     [T.LAVA]: [buildLava(0), buildLava(1)],
+    [T.WATER_TOP]: [buildWater(0), buildWater(1)],
+    [T.SEAL_GATE]: [buildSealGate(0), buildSealGate(1)],
     cracks: [buildCrackOverlay(1), buildCrackOverlay(2), buildCrackOverlay(3)],
   };
 }

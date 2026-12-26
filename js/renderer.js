@@ -1,7 +1,7 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=9';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=9';
-import { buildTileAtlas } from './tileatlas.js?v=9';
-import { NPCS } from './data2.js?v=9';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=10';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=10';
+import { buildTileAtlas } from './tileatlas.js?v=10';
+import { NPCS } from './data2.js?v=10';
 
 export class GameRenderer {
   constructor() {
@@ -57,16 +57,16 @@ export class GameRenderer {
     }
 
     // Core Arena giant pixel-art pulsing sun core sphere
-    if (r1 >= 144) {
-      const cx = Math.round(42.5 * TILE);
-      const cy = Math.round(154 * TILE);
+    if (r1 >= 378) {
+      const cx = Math.round(54.5 * TILE);
+      const cy = Math.round(390 * TILE);
       const pulse = Math.round(Math.sin(time * 2.4) * 14);
       const rings = [
-        [340 + pulse, 'rgba(130, 32, 10, 0.25)'],
-        [250 + pulse, 'rgba(196, 62, 14, 0.36)'],
-        [170 + pulse, 'rgba(245, 132, 28, 0.52)'],
-        [105 + pulse, 'rgba(255, 200, 68, 0.72)'],
-        [56 + Math.round(pulse * 0.5), 'rgba(255, 246, 178, 0.92)'],
+        [360 + pulse, 'rgba(130, 32, 10, 0.25)'],
+        [270 + pulse, 'rgba(196, 62, 14, 0.36)'],
+        [185 + pulse, 'rgba(245, 132, 28, 0.52)'],
+        [115 + pulse, 'rgba(255, 200, 68, 0.72)'],
+        [62 + Math.round(pulse * 0.5), 'rgba(255, 246, 178, 0.92)'],
       ];
       for (const [rad, col] of rings) {
         ctx.fillStyle = col;
@@ -184,7 +184,7 @@ export class GameRenderer {
     }
 
     // Ornate Core Altar pedestal + Core Shard
-    if (r1 >= 150) {
+    if (r1 >= 384) {
       this.drawCoreAltar(ctx, world.coreShardSpot.x, world.coreShardSpot.y, time, !(game.coreShard?.collected));
     }
     if (game.coreShard && !game.coreShard.collected) {
@@ -352,7 +352,7 @@ export class GameRenderer {
   }
 
   drawSurfaceGodRays(ctx, time) {
-    const sx = 39 * TILE;
+    const sx = 52 * TILE;
     const sway = Math.sin(time * 0.9) * 10;
     ctx.save();
     for (let i = 0; i < 3; i++) {
@@ -449,10 +449,13 @@ export class GameRenderer {
       }
     } else {
       const colors =
-        biome.id === 'crystal' ? ['#0d1c29', '#112536', '#163147', '#1a3b54'] :
-        biome.id === 'mantle'  ? ['#210e0a', '#2e120d', '#3e170f', '#521d11'] :
-        biome.id === 'core'    ? ['#2e0e06', '#4a180a', '#6e240c', '#8f310f'] :
-                                 ['#1d1510', '#241a13', '#2d2017', '#35261b'];
+        biome.id === 'aquifer'   ? ['#081d26', '#0e2d3b', '#143e4f', '#1a4f63'] :
+        biome.id === 'fungal'    ? ['#160c24', '#221338', '#2e1a4a', '#3b215c'] :
+        biome.id === 'crystal'   ? ['#0d1c29', '#112536', '#163147', '#1a3b54'] :
+        biome.id === 'catacombs' ? ['#1f1710', '#2b2016', '#382a1c', '#453422'] :
+        biome.id === 'mantle'    ? ['#210e0a', '#2e120d', '#3e170f', '#521d11'] :
+        biome.id === 'core'      ? ['#2e0e06', '#4a180a', '#6e240c', '#8f310f'] :
+                                   ['#1d1510', '#241a13', '#2d2017', '#35261b'];
       const bh = Math.ceil(h / colors.length);
       for (let i = 0; i < colors.length; i++) {
         ctx.fillStyle = colors[i];
@@ -462,7 +465,9 @@ export class GameRenderer {
           for (let x = 0; x < w; x += 8) ctx.fillRect(x, i * bh + bh - 4, 4, 4);
         }
       }
-      ctx.fillStyle = biome.id === 'crystal' ? 'rgba(56, 150, 194, 0.14)' :
+      ctx.fillStyle = biome.id === 'crystal' || biome.id === 'aquifer' ? 'rgba(56, 175, 194, 0.14)' :
+                      biome.id === 'fungal' ? 'rgba(185, 107, 255, 0.12)' :
+                      biome.id === 'catacombs' ? 'rgba(218, 178, 92, 0.10)' :
                       biome.id === 'mantle' || biome.id === 'core' ? 'rgba(170, 56, 20, 0.16)' :
                       'rgba(10, 7, 5, 0.25)';
       for (let x = -32; x < w + 64; x += 96) {
@@ -480,10 +485,19 @@ export class GameRenderer {
         if ((c * 3 + r * 5) % 4 !== 0) continue;
         const x = c * TILE;
         const y = r * TILE;
-        if (biome.id === 'crystal') {
-          ctx.fillStyle = 'rgba(42, 92, 128, 0.18)';
+        if (biome.id === 'crystal' || biome.id === 'aquifer') {
+          ctx.fillStyle = 'rgba(42, 118, 148, 0.18)';
           ctx.fillRect(x + 4, y + 8, 16, 10);
           ctx.fillRect(x + 28, y + 28, 12, 8);
+        } else if (biome.id === 'fungal') {
+          ctx.fillStyle = 'rgba(130, 72, 185, 0.16)';
+          ctx.fillRect(x + 6, y + 8, 14, 10);
+          ctx.fillStyle = `rgba(87, 242, 185, ${0.08 + Math.sin(time * 2 + c + r) * 0.04})`;
+          ctx.fillRect(x + 28, y + 26, 6, 6);
+        } else if (biome.id === 'catacombs') {
+          ctx.fillStyle = 'rgba(145, 115, 62, 0.16)';
+          ctx.fillRect(x + 4, y + 6, 20, 10);
+          ctx.fillRect(x + 24, y + 28, 16, 8);
         } else if (biome.id === 'mantle' || biome.id === 'core') {
           ctx.fillStyle = 'rgba(92, 32, 18, 0.22)';
           ctx.fillRect(x + 2, y + 6, 18, 10);
@@ -500,7 +514,7 @@ export class GameRenderer {
 
   drawTiles(ctx, world, game, c0, c1, r0, r1, time) {
     const { tiles, cols, rows } = world;
-    const lavaFrame = Math.floor(time * 3) % 2;
+    const animFrame = Math.floor(time * 3) % 2;
 
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) {
@@ -514,12 +528,21 @@ export class GameRenderer {
             ctx.fillRect(x, y, TILE, 6);
             const h = (c * 31 + r * 17) & 15;
             if (r > SURFACE_ROW + 2 && h === 0) {
-              if (r >= 62 && r < 98) {
+              if (r >= 191 && r < 249) {
                 ctx.fillStyle = '#3dcaf2';
                 ctx.fillRect(x + 18, y, 12, 10);
                 ctx.fillRect(x + 20, y + 10, 8, 8);
                 ctx.fillRect(x + 22, y + 18, 4, 6);
-              } else if (r < 62) {
+              } else if (r >= 137 && r < 191) {
+                ctx.fillStyle = '#b96bff';
+                ctx.fillRect(x + 18, y, 6, 14);
+                ctx.fillStyle = '#57f2b9';
+                ctx.fillRect(x + 20, y + 14, 4, 6);
+              } else if (r >= 83 && r < 137) {
+                ctx.fillStyle = '#5aaab8';
+                ctx.fillRect(x + 18, y, 10, 12);
+                ctx.fillRect(x + 20, y + 12, 6, 8);
+              } else if (r < 83) {
                 ctx.fillStyle = '#5c4128';
                 ctx.fillRect(x + 16, y, 4, 16);
                 ctx.fillRect(x + 18, y + 16, 4, 10);
@@ -547,7 +570,9 @@ export class GameRenderer {
 
         const variants = this.atlas[t];
         if (variants) {
-          const img = t === T.LAVA ? variants[lavaFrame] : variants[(c * 13 + r * 7) % variants.length];
+          const img = (t === T.LAVA || t === T.WATER_TOP || t === T.SEAL_GATE)
+            ? variants[animFrame]
+            : variants[(c * 13 + r * 7) % variants.length];
           ctx.drawImage(img, x, y, TILE, TILE);
         }
 
@@ -571,7 +596,6 @@ export class GameRenderer {
           }
         }
 
-        // Extra crisp pixel grass blades on top of grass tiles
         if (t === T.GRASS && ((c * 19 + r * 7) % 3 === 0)) {
           ctx.fillStyle = '#6ec953';
           ctx.fillRect(x + 8, y - 6, 4, 6);
@@ -579,12 +603,10 @@ export class GameRenderer {
           ctx.fillStyle = '#a9eb73';
           ctx.fillRect(x + 14, y - 10, 4, 4);
         }
-        // Subtle animated sparkle pixel on Gold & Gem ore!
-        if ((t === T.GOLD_ORE || t === T.GEM_ORE) && Math.sin(time * 4.5 + c * 2.1 + r * 1.7) > 0.85) {
+        if ((t === T.GOLD_ORE || t === T.GEM_ORE || t === T.COPPER_ORE || t === T.MYTHRIL_ORE) && Math.sin(time * 4.5 + c * 2.1 + r * 1.7) > 0.85) {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(x + 12 + ((c * 7) % 20), y + 10 + ((r * 5) % 20), 4, 4);
         }
-        // Multi-hit mining crack overlays!
         if (isBreakableTile(t) && game.tileHp) {
           const entry = game.tileHp.get(`${c},${r}`);
           if (entry && entry.hp < entry.maxHp && this.atlas.cracks) {
@@ -763,9 +785,9 @@ export class GameRenderer {
     }
     ctx.font = '6px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
-    const npcTag = meta.name.split(' ')[0];
-    const tagW = npcTag.length * 7 + 8;
-    ctx.fillStyle = 'rgba(10, 12, 18, 0.82)';
+    const npcTag = meta.name;
+    const tagW = npcTag.length * 6.4 + 10;
+    ctx.fillStyle = 'rgba(10, 12, 18, 0.85)';
     ctx.fillRect(Math.round(x - tagW / 2), y + 2, tagW, 12);
     ctx.fillStyle = '#fff4d6';
     ctx.fillText(npcTag, x, y + 11);
@@ -1133,6 +1155,32 @@ export class GameRenderer {
       ctx.fillRect(x - 6, by - 6, 12, 12);
       ctx.fillStyle = '#ffe56b';
       ctx.fillRect(x - 2, by - 12, 4, 4);
+    } else if (it.kind === 'elixir') {
+      ctx.fillStyle = '#1a152e';
+      ctx.fillRect(x - 6, by - 12, 12, 6);
+      ctx.fillRect(x - 10, by - 6, 20, 16);
+      ctx.fillStyle = '#c978ff';
+      ctx.fillRect(x - 8, by - 2, 16, 10);
+      ctx.fillStyle = '#f2dcff';
+      ctx.fillRect(x - 6, by, 4, 4);
+      ctx.fillStyle = '#f2b244';
+      ctx.fillRect(x - 4, by - 12, 8, 4);
+    } else if (it.kind === 'sigil') {
+      const pulse = Math.round(Math.sin(time * 5) * 6);
+      ctx.fillStyle = 'rgba(255, 120, 212, 0.30)';
+      this.fillPixelCircle(ctx, x, by, 34 + pulse, 4);
+      const scol = it.sigilId === 'amber' ? '#f4b93b' : it.sigilId === 'tide' ? '#45e6d3' : it.sigilId === 'prism' ? '#5adfff' : '#ff6f28';
+      ctx.fillStyle = '#140c1f';
+      ctx.fillRect(x - 14, by - 14, 28, 28);
+      ctx.fillStyle = scol;
+      ctx.fillRect(x - 10, by - 16, 20, 32);
+      ctx.fillRect(x - 16, by - 10, 32, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 5, by - 5, 10, 10);
+      ctx.font = '6px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff5c8';
+      ctx.fillText('SIGIL', x, by - 22);
     } else if (it.kind === 'relic') {
       const pulse = Math.round(Math.sin(time * 4) * 4);
       ctx.fillStyle = 'rgba(255, 214, 92, 0.28)';
@@ -1177,35 +1225,31 @@ export class GameRenderer {
   }
 
   drawEnemy(ctx, en, time) {
-    const isBat = en.kind === 'bat';
-    let scale = 1.12;
+    const sk = en.spriteKind || en.kind;
+    const isBat = sk === 'bat';
+    let scale = en.scale || 1.12;
     let sx = 1, sy = 1, tilt = 0, bobY = 0;
 
-    if (en.kind === 'bat') {
-      scale = 1.02;
+    if (sk === 'bat') {
       if (en.state !== 'sleep') {
         bobY = Math.sin(time * 8 + en.spawnX) * 5;
         tilt = Math.max(-0.22, Math.min(0.22, (en.vx / 220) * 0.22));
       }
-    } else if (en.kind === 'mole') {
-      scale = 1.08;
+    } else if (sk === 'mole') {
       bobY = Math.abs(Math.sin(time * 12 + en.spawnX)) * -2.5;
-    } else if (en.kind === 'crystal') {
-      scale = 1.44;
+    } else if (sk === 'crystal') {
       const breath = Math.sin(time * 3 + en.spawnX) * 0.03;
       sy = 1 + breath;
       sx = 1 - breath * 0.6;
       if (en.state === 'slam') { sy = 0.88; sx = 1.1; }
-    } else if (en.kind === 'slime') {
-      scale = 1.12;
+    } else if (sk === 'slime') {
       const hop = Math.sin(time * 7 + en.spawnX);
       sy = 1 + hop * 0.12;
       sx = 1 - hop * 0.1;
       bobY = -Math.max(0, hop) * 6;
-    } else if (en.kind === 'salamander') {
-      scale = 1.12;
+    } else if (sk === 'salamander') {
       sy = 1 + Math.sin(time * 6 + en.spawnX) * 0.05;
-    } else if (en.kind === 'core_golem') {
+    } else if (sk === 'core_golem') {
       scale = 2.34;
       const breath = Math.sin(time * 3.2) * 0.035;
       sy = 1 + breath;
@@ -1215,6 +1259,12 @@ export class GameRenderer {
     }
 
     const alpha = en.dead ? Math.max(0, en.deathTimer / 0.55) : 1;
+    if (en.miniboss && !en.dead) {
+      ctx.save();
+      ctx.fillStyle = `rgba(255, 198, 72, ${0.14 + Math.sin(time * 5) * 0.05})`;
+      this.fillPixelCircle(ctx, Math.round(en.x), Math.round(en.y - en.h / 2), 54, 6);
+      ctx.restore();
+    }
     if (en.slowTimer > 0 && !en.dead) {
       ctx.save();
       ctx.fillStyle = 'rgba(90, 223, 255, 0.25)';
@@ -1222,18 +1272,31 @@ export class GameRenderer {
       ctx.restore();
     }
     drawEnemyFrame(
-      ctx, en.kind, en.animFrame, en.x, en.y, scale,
-      en.facing < 0, en.hitFlash > 0, isBat, alpha, sx, sy, tilt, bobY
+      ctx, sk, en.animFrame, en.x, en.y, scale,
+      en.facing < 0, en.hitFlash > 0, isBat, alpha, sx, sy, tilt, bobY, en.tint || null
     );
 
-    if (!en.dead && !en.boss && en.hp < en.maxHp) {
-      const bw = 40;
-      const bh = 6;
+    if (en.miniboss && !en.dead) {
+      // Golden pixel Mini-Boss crown!
+      const cx = Math.round(en.x);
+      const cy = Math.round(en.y - en.h - 22 + bobY);
+      ctx.fillStyle = '#0a0b0f';
+      ctx.fillRect(cx - 12, cy - 2, 24, 12);
+      ctx.fillStyle = '#ffd84d';
+      ctx.fillRect(cx - 10, cy + 4, 20, 4);
+      ctx.fillRect(cx - 10, cy, 4, 4);
+      ctx.fillRect(cx - 2, cy - 2, 4, 6);
+      ctx.fillRect(cx + 6, cy, 4, 4);
+    }
+
+    if (!en.dead && !en.boss && (en.hp < en.maxHp || en.miniboss)) {
+      const bw = en.miniboss ? 68 : 40;
+      const bh = en.miniboss ? 8 : 6;
       const bx = Math.round(en.x - bw / 2);
-      const by = Math.round(isBat ? en.y - 34 : en.y - en.h - 14);
+      const by = Math.round(isBat ? en.y - 34 : en.y - en.h - (en.miniboss ? 32 : 14));
       ctx.fillStyle = '#0e1015';
       ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
-      ctx.fillStyle = en.slowTimer > 0 ? '#5adfff' : '#e54b43';
+      ctx.fillStyle = en.slowTimer > 0 ? '#5adfff' : en.miniboss ? '#ffae33' : '#e54b43';
       ctx.fillRect(bx, by, Math.round(bw * Math.max(0, en.hp / en.maxHp)), bh);
     }
   }
@@ -1249,8 +1312,13 @@ export class GameRenderer {
       ctx.fillRect(4, -8 + flick * 2, 22, 12);
       ctx.fillStyle = '#fff5b0';
       ctx.fillRect(16, -4 + flick, 18, 6);
+    } else if (pl.equippedWeapon === 'lance') {
+      ctx.fillStyle = '#45e6d3';
+      ctx.fillRect(0, -5, 68, 10);
+      ctx.fillStyle = '#e0fffa';
+      ctx.fillRect(28, -3, 46, 6);
     } else {
-      const col = pl.equippedWeapon === 'blade' ? '#58ddff' : pl.equippedWeapon === 'cannon' ? '#ff8b3d' : '#fff3d6';
+      const col = pl.equippedWeapon === 'blade' ? '#58ddff' : pl.equippedWeapon === 'cannon' ? '#ff8b3d' : pl.equippedWeapon === 'rail' ? '#ffe066' : '#fff3d6';
       ctx.globalAlpha = Math.max(0.25, t);
       ctx.fillStyle = col;
       const rad = pl.equippedWeapon === 'blade' ? 10 : 6;
@@ -1287,6 +1355,20 @@ export class GameRenderer {
       ctx.fillRect(x - 8, y - 8, 16, 16);
       ctx.fillStyle = '#ffeb80';
       ctx.fillRect(x - 4, y - 6, 8, 6);
+    } else if (pr.kind === 'spore') {
+      ctx.fillStyle = 'rgba(201, 120, 255, 0.35)';
+      this.fillPixelCircle(ctx, x, y, 14, 4);
+      ctx.fillStyle = '#c978ff';
+      ctx.fillRect(x - 7, y - 7, 14, 14);
+      ctx.fillStyle = '#f2dcff';
+      ctx.fillRect(x - 3, y - 3, 6, 6);
+    } else if (pr.kind === 'rail') {
+      ctx.fillStyle = 'rgba(255, 224, 102, 0.45)';
+      ctx.fillRect(x - 24, y - 6, 48, 12);
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(x - 20, y - 3, 40, 6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 14, y - 1, 28, 2);
     } else if (pr.kind === 'wave') {
       const dir = pr.vx >= 0 ? 1 : -1;
       ctx.fillStyle = '#38c6f4';
@@ -1413,7 +1495,7 @@ export class GameRenderer {
       if (!ch.opened) punch(ch.x, ch.y - 18, 125, 'rgba(255, 210, 92, 0.1)');
     }
     if (biome.id === 'core') {
-      punch(42.5 * TILE, 154 * TILE, 680, 'rgba(255, 128, 32, 0.14)');
+      punch(54.5 * TILE, 390 * TILE, 760, 'rgba(255, 128, 32, 0.16)');
     }
 
     ctx.drawImage(this.lightCanvas, 0, 0, w, h);
@@ -1438,20 +1520,20 @@ export class GameRenderer {
     if (w < 460) return;
     const gx = Math.round(w - 22);
     const gy0 = Math.round(Math.max(96, h * 0.22));
-    const gh = Math.round(Math.min(240, h * 0.44));
+    const gh = Math.round(Math.min(264, h * 0.48));
     ctx.save();
     ctx.fillStyle = '#11131a';
     ctx.fillRect(gx - 8, gy0 - 2, 16, gh + 4);
     ctx.strokeStyle = '#f2b244';
     ctx.lineWidth = 2;
     ctx.strokeRect(gx - 8, gy0 - 2, 16, gh + 4);
-    const segColors = ['#5fa8d3', '#a67546', '#4ec4e8', '#e05d28', '#ffae33'];
-    const segH = Math.floor(gh / 5);
-    for (let i = 0; i < 5; i++) {
+    const segColors = ['#5fa8d3', '#a67546', '#3caeb8', '#b96bff', '#4ec4e8', '#c9a659', '#e05d28', '#ffae33'];
+    const segH = gh / 8;
+    for (let i = 0; i < 8; i++) {
       ctx.fillStyle = segColors[i];
-      ctx.fillRect(gx - 4, gy0 + i * segH + 1, 8, segH - 2);
+      ctx.fillRect(gx - 4, Math.round(gy0 + i * segH + 1), 8, Math.max(2, Math.floor(segH - 2)));
     }
-    const py = Math.round(gy0 + Math.max(0, Math.min(1, depthM / 3000)) * (gh - 8));
+    const py = Math.round(gy0 + Math.max(0, Math.min(1, depthM / 6371)) * (gh - 8));
     ctx.fillStyle = '#000';
     ctx.fillRect(gx - 10, py - 2, 20, 10);
     ctx.fillStyle = '#fff5c8';
@@ -1463,10 +1545,24 @@ export class GameRenderer {
     let target = null;
     let color = '#ffe066';
     let label = 'CORE';
-    // Prioritize hinted relic from Forge, else nearest unopened relic, else Core Shard!
+    // Priority: Hinted Relic -> Nearest uncollected Sigil -> Nearest Relic -> Core Shard!
     if (game.hintedRelic && !game.relics.includes(game.hintedRelic)) {
       const it = world.items.find((i) => i.relicId === game.hintedRelic && !i.collected);
       if (it) { target = it; color = '#7beaff'; label = 'RELIC'; }
+    }
+    if (!target && game.sigils && game.sigils.length < 4) {
+      let bestDist = Infinity;
+      for (const it of world.items) {
+        if (it.kind === 'sigil' && !it.collected && !game.sigils.includes(it.sigilId)) {
+          const d = Math.hypot(it.x - game.player.x, it.y - game.player.y);
+          if (d < bestDist && d > 130) {
+            bestDist = d;
+            target = it;
+            color = '#ff78d4';
+            label = 'SIGIL';
+          }
+        }
+      }
     }
     if (!target) {
       let bestDist = Infinity;
@@ -1534,43 +1630,50 @@ export class GameRenderer {
   }
 
   drawMiniMap(ctx, w, h, world, game, time) {
-    const mw = Math.min(340, w - 40);
-    const mh = Math.min(480, h - 120);
+    const mh = Math.min(460, Math.max(200, h - 240));
+    const mw = Math.min(360, Math.round(mh * 0.62), w - 40);
     const ox = Math.round((w - mw) / 2);
-    const oy = Math.round((h - mh) / 2);
+    const oy = Math.round((h - mh) / 2) - 4;
     const cw = mw / WORLD_COLS;
     const ch = mh / WORLD_ROWS;
 
     ctx.save();
-    ctx.fillStyle = 'rgba(8, 10, 16, 0.88)';
+    ctx.fillStyle = 'rgba(8, 10, 16, 0.90)';
     ctx.fillRect(0, 0, w, h);
 
     ctx.fillStyle = '#12151f';
-    ctx.fillRect(ox - 8, oy - 28, mw + 16, mh + 54);
+    ctx.fillRect(ox - 10, oy - 28, mw + 20, mh + 52);
     ctx.strokeStyle = '#f2b244';
     ctx.lineWidth = 3;
-    ctx.strokeRect(ox - 8, oy - 28, mw + 16, mh + 54);
+    ctx.strokeRect(ox - 10, oy - 28, mw + 20, mh + 52);
 
-    ctx.font = '9px "Press Start 2P", monospace';
+    ctx.font = '8px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe078';
-    ctx.fillText('EXPEDITION RADAR  [M]', ox + mw / 2, oy - 10);
+    ctx.fillText('ABYSSAL RADAR 6,371m [M]', ox + mw / 2, oy - 10);
 
-    // Draw tile overview
     for (let r = 0; r < WORLD_ROWS; r++) {
       for (let c = 0; c < WORLD_COLS; c++) {
         const t = world.tiles[r * WORLD_COLS + c];
         if (t === T.AIR) {
-          ctx.fillStyle = r < SURFACE_ROW ? '#3e7db8' : r < 62 ? '#29201a' : r < 98 ? '#152e40' : r < 136 ? '#2e1610' : '#40180d';
+          ctx.fillStyle =
+            r < SURFACE_ROW ? '#3e7db8' :
+            r < 83 ? '#29201a' :
+            r < 137 ? '#143845' :
+            r < 191 ? '#291740' :
+            r < 249 ? '#152e40' :
+            r < 303 ? '#362a1d' :
+            r < 359 ? '#331510' : '#4a1b0e';
         } else if (t === T.LAVA) ctx.fillStyle = '#ff6b1c';
-        else if (t === T.GOLD_ORE) ctx.fillStyle = '#f4b93b';
+        else if (t === T.WATER_TOP) ctx.fillStyle = '#4ad7f7';
+        else if (t === T.SEAL_GATE) ctx.fillStyle = '#ff78d4';
+        else if (t === T.MYTHRIL_ORE) ctx.fillStyle = '#62c4ff';
+        else if (t === T.GOLD_ORE || t === T.COPPER_ORE) ctx.fillStyle = '#f4b93b';
         else if (t === T.GEM_ORE) ctx.fillStyle = '#4ad7f7';
         else if (t === T.LADDER) ctx.fillStyle = '#c48d4f';
-        else if (t === T.SPIKE) ctx.fillStyle = '#d9d9e6';
-        else if (t === T.BREAK_DIRT || t === T.BREAK_ROCK) ctx.fillStyle = '#8c6b48';
         else if (t === T.GRASS) ctx.fillStyle = '#52a840';
-        else ctx.fillStyle = '#0d0e14';
-        ctx.fillRect(ox + c * cw, oy + r * ch, Math.ceil(cw), Math.ceil(ch));
+        else continue;
+        ctx.fillRect(ox + c * cw, oy + r * ch, Math.ceil(cw), Math.ceil(ch) + 0.5);
       }
     }
 
@@ -1579,21 +1682,21 @@ export class GameRenderer {
       ctx.fillRect(Math.round(ox + (wx / TILE) * cw - sz / 2), Math.round(oy + (wy / TILE) * ch - sz / 2), sz, sz);
     };
 
-    // Unopened chests, relics, checkpoints, NPCs, Core Shard
     for (const cp of world.checkpoints) dot(cp.x, cp.y - 16, cp.active ? '#73e08f' : '#6c7791', 5);
     for (const chst of world.chests) if (!chst.opened) dot(chst.x, chst.y - 16, '#ffd866', 4);
-    for (const it of world.items) if (it.kind === 'relic' && !it.collected) dot(it.x, it.y, '#ff9d26', 5);
-    if (world.npcs) for (const n of world.npcs) dot(n.x, n.y - 20, '#8ecfff', 4);
-    if (game.coreShard && !game.coreShard.collected) {
-      const sz = Math.floor(time * 6) % 2 === 0 ? 7 : 5;
-      dot(game.coreShard.x, game.coreShard.y, '#fff5a1', sz);
+    for (const it of world.items) {
+      if (it.collected) continue;
+      if (it.kind === 'sigil' && !game.sigils?.includes(it.sigilId)) dot(it.x, it.y, '#ff78d4', 6);
+      else if (it.kind === 'relic') dot(it.x, it.y, '#ff9d26', 4);
     }
-    // Player blinking marker
+    if (game.coreShard && !game.coreShard.collected) {
+      dot(game.coreShard.x, game.coreShard.y, '#fff5a1', Math.floor(time * 6) % 2 === 0 ? 7 : 5);
+    }
     dot(game.player.x, game.player.y, Math.floor(time * 10) % 2 === 0 ? '#ffffff' : '#ff4d4d', 7);
 
-    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.font = '5.5px "Press Start 2P", monospace';
     ctx.fillStyle = '#bdb3a2';
-    ctx.fillText('● YOU  ■ WARP  ◆ RELIC  ▲ CHEST', ox + mw / 2, oy + mh + 16);
+    ctx.fillText('● YOU  ■ WARP  ◆ SIGIL  ★ RELIC', ox + mw / 2, oy + mh + 15);
     ctx.restore();
   }
 

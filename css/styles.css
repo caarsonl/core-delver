@@ -245,6 +245,7 @@ html, body {
 }
 .gold-dot { background: #f7c348; box-shadow: inset 2px 2px 0 #fff5b8; }
 .gem-dot { background: #3fd1f7; box-shadow: inset 2px 2px 0 #d4fbff; }
+.sigil-dot { background: #ff78d4; box-shadow: inset 2px 2px 0 #ffe3f7; }
 .relic-dot { background: #f0832b; box-shadow: inset 2px 2px 0 #ffd99c; }
 
 .hud-actions {
@@ -270,26 +271,32 @@ html, body {
 .icon-btn:hover { background: #363a4d; }
 .icon-btn:active { transform: translateY(2px); box-shadow: 0 0 0 2px #0a0b0f; }
 
-/* Weapon Bar */
+/* Weapon Bar (8 Weapons) */
 .weapon-bar {
   position: fixed;
   left: 50%;
   bottom: calc(12px + var(--safe-bottom));
   transform: translateX(-50%);
   display: flex;
-  gap: 6px;
-  padding: 6px;
+  gap: 4px;
+  padding: 5px;
+  max-width: calc(100vw - 20px);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
   background: rgba(16, 18, 26, 0.92);
   border: 2px solid var(--border-gold);
   box-shadow: var(--pixel-shadow);
   pointer-events: auto;
   z-index: 15;
 }
+.weapon-bar::-webkit-scrollbar { display: none; }
 
 .weapon-slot {
   position: relative;
-  width: 56px;
-  height: 54px;
+  width: 48px;
+  height: 50px;
+  flex-shrink: 0;
   border: 2px solid #44485c;
   background: #232635;
   color: var(--ink);
@@ -1084,8 +1091,8 @@ kbd {
   left: calc(12px + var(--safe-left));
   bottom: calc(12px + var(--safe-bottom));
   display: flex;
-  gap: 5px;
-  padding: 5px;
+  gap: 4px;
+  padding: 4px;
   background: rgba(16, 18, 26, 0.92);
   border: 2px solid #595f7a;
   box-shadow: var(--pixel-shadow);
@@ -1094,7 +1101,7 @@ kbd {
 }
 .qi-btn {
   position: relative;
-  width: 42px;
+  width: 39px;
   height: 44px;
   background: #222536;
   border: 2px solid #44485c;
@@ -1247,7 +1254,13 @@ kbd {
   box-shadow: 0 0 0 2px #0a0b0f;
 }
 
-/* Compact Pause Grid for crisp fit at 1280x712 */
+/* Compact Forge & Pause layouts for crisp fit at 1280x712 */
+#anvil-screen .modal-wide { width: min(860px, 95vw); }
+#anvil-screen .modal-card { gap: 10px; padding: 14px 16px; }
+#anvil-screen .upgrade-grid { grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 8px; }
+#anvil-screen .upg-card { padding: 9px 10px; gap: 7px; }
+#anvil-screen .upg-desc { font-size: 8.5px; line-height: 1.35; margin-top: 4px; }
+#anvil-screen .upg-pips { margin-top: 6px; }
 #pause-screen .modal-card { gap: 9px; padding: 14px; }
 #pause-screen .pause-btn-grid { gap: 6px; }
 #pause-screen .btn-sm { padding: 7px 8px; font-size: 8px; }
