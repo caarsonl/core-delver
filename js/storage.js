@@ -122,6 +122,11 @@ export function createEmptySave() {
     coreCollected: false,
     hintedRelic: null,
     ascension: 0,
+    // Core Delver 5.0 tracking
+    discoveredEnemies: [],
+    killsByKind: {},
+    milestonesReached: [],
+    maxStreak: 0,
   };
 }
 

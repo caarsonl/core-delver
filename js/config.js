@@ -296,6 +296,15 @@ export const ENEMY_STATS = {
   crystal: { name: 'Crystal Golem', spriteKind: 'crystal', hp: 220, damage: 28, gold: 38, speed: 112, w: 50, h: 64, fly: false, scale: 1.44 },
   slime: { name: 'Magma Slime', spriteKind: 'slime', hp: 135, damage: 24, gold: 28, speed: 154, w: 42, h: 30, fly: false, scale: 1.12 },
   salamander: { name: 'Lava Salamander', spriteKind: 'salamander', hp: 180, damage: 29, gold: 40, speed: 152, w: 56, h: 30, fly: false, scale: 1.12 },
+  // 8 New Core Delver 5.0 Animated Enemies!
+  beetle: { name: 'Armored Beetle', spriteKind: 'beetle', hp: 96, damage: 16, gold: 24, speed: 122, w: 42, h: 28, fly: false, armored: true, scale: 1.0 },
+  spider: { name: 'Cave Spider', spriteKind: 'spider', hp: 74, damage: 17, gold: 22, speed: 155, w: 38, h: 28, fly: true, scale: 1.0 },
+  crab: { name: 'Coral Crab', spriteKind: 'crab', hp: 128, damage: 21, gold: 30, speed: 176, w: 44, h: 30, fly: false, scale: 1.0 },
+  jelly: { name: 'Volt Jellyfish', spriteKind: 'jelly', hp: 98, damage: 20, gold: 28, speed: 98, w: 36, h: 42, fly: true, scale: 1.0 },
+  shroom: { name: 'Spore Hopper', spriteKind: 'shroom', hp: 138, damage: 22, gold: 32, speed: 146, w: 38, h: 34, fly: false, scale: 1.0 },
+  wisp: { name: 'Grotto Wisp', spriteKind: 'wisp', hp: 145, damage: 24, gold: 36, speed: 136, w: 38, h: 38, fly: true, scale: 1.0 },
+  skeleton: { name: 'Gilded Sentinel', spriteKind: 'skeleton', hp: 235, damage: 29, gold: 46, speed: 148, w: 36, h: 52, fly: false, scale: 1.0 },
+  ember_imp: { name: 'Cinder Imp', spriteKind: 'ember_imp', hp: 175, damage: 27, gold: 44, speed: 196, w: 40, h: 36, fly: true, scale: 1.0 },
   // 4 Biome Mini-Bosses guarding Ancient Sigils!
   mole_king: {
     name: 'IRON MOLE KING', spriteKind: 'mole', hp: 480, damage: 26, gold: 130, speed: 188,

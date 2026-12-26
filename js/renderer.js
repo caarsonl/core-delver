@@ -1,7 +1,8 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=12';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=12';
-import { buildTileAtlas } from './tileatlas.js?v=12';
-import { NPCS } from './data2.js?v=12';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=13';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=13';
+import { buildTileAtlas } from './tileatlas.js?v=13';
+import { NPCS } from './data2.js?v=13';
+import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=13';
 
 export class GameRenderer {
   constructor() {
@@ -145,6 +146,28 @@ export class GameRenderer {
       }
     }
 
+    // Surface Flowers
+    if (world.flowers && r0 <= 12) {
+      for (const fl of world.flowers) {
+        if (fl.x < cam.x - 20 || fl.x > cam.x + visW + 20) continue;
+        const sway = Math.round(Math.sin(time * 2.5 + fl.x * 0.1) * 1.5);
+        ctx.fillStyle = '#3b8c3d';
+        ctx.fillRect(Math.round(fl.x) - 1, Math.round(fl.y) - 8, 2, 8);
+        ctx.fillStyle = fl.col;
+        ctx.fillRect(Math.round(fl.x) - 3 + sway, Math.round(fl.y) - 12, 6, 5);
+        ctx.fillStyle = '#fff9d6';
+        ctx.fillRect(Math.round(fl.x) - 1 + sway, Math.round(fl.y) - 11, 2, 2);
+      }
+    }
+
+    // Surface Campfires
+    if (world.campfires) {
+      for (const cf of world.campfires) {
+        if (cf.x < cam.x - 80 || cf.x > cam.x + visW + 80 || cf.y < cam.y - 80 || cf.y > cam.y + visH + 80) continue;
+        this.drawCampfire(ctx, cf, time);
+      }
+    }
+
     // NPCs
     if (world.npcs) {
       for (const npc of world.npcs) {
@@ -247,6 +270,19 @@ export class GameRenderer {
       ctx.save();
       ctx.fillStyle = `rgba(115, 224, 143, ${0.22 + Math.sin(time * 12) * 0.08})`;
       this.fillPixelCircle(ctx, Math.round(pl.x), Math.round(pl.y), 34, 4);
+      ctx.restore();
+    }
+    if ((pl.elixirTimer || 0) > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(201, 120, 255, ${0.2 + Math.sin(time * 14) * 0.07})`;
+      this.fillPixelCircle(ctx, Math.round(pl.x), Math.round(pl.y), 30, 4);
+      ctx.restore();
+    }
+    if ((pl.slowTimer || 0) > 0) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(230, 235, 255, 0.36)';
+      ctx.fillRect(Math.round(pl.x - 16), Math.round(pl.y - 4), 32, 4);
+      ctx.fillRect(Math.round(pl.x - 12), Math.round(pl.y + 8), 24, 4);
       ctx.restore();
     }
     if (pl.groundPounding) {
@@ -408,6 +444,17 @@ export class GameRenderer {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(cx - 20, cy - 18, 36, 6);
         ctx.fillRect(cx - 40, cy - 4, 72, 4);
+      }
+
+      // Drifting sunlit sky birds
+      ctx.fillStyle = '#2d4b6e';
+      for (let i = 0; i < 4; i++) {
+        const bx = Math.round(((i * 340 + time * (26 + i * 5) - cam.x * 0.12) % (w + 180)) - 90);
+        const by = 48 + (i % 2) * 32 + Math.round(Math.sin(time * 3 + i) * 6);
+        const wing = Math.floor(time * 7 + i) % 2 === 0 ? -3 : 2;
+        ctx.fillRect(bx - 5, by + wing, 4, 2);
+        ctx.fillRect(bx - 1, by, 3, 2);
+        ctx.fillRect(bx + 2, by + wing, 4, 2);
       }
 
       for (let x = 0; x <= w + 24; x += 24) {
@@ -607,6 +654,15 @@ export class GameRenderer {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(x + 12 + ((c * 7) % 20), y + 10 + ((r * 5) % 20), 4, 4);
         }
+        if (t === T.WATER_TOP && ((c * 11 + r * 3) % 4 === 0)) {
+          const byOff = Math.round(((time * 18 + c * 9) % 16));
+          ctx.fillStyle = 'rgba(200, 250, 255, 0.72)';
+          ctx.fillRect(x + 10 + ((c * 13) % 26), y + 14 - byOff, 4, 4);
+        } else if (t === T.LAVA && ((c * 7 + r * 5) % 3 === 0)) {
+          const lyOff = Math.round(((time * 24 + c * 11) % 22));
+          ctx.fillStyle = lyOff > 12 ? '#ffe066' : '#ff8a2b';
+          ctx.fillRect(x + 8 + ((c * 17) % 30), y + 4 - lyOff, 4, 4);
+        }
         if (isBreakableTile(t) && game.tileHp) {
           const entry = game.tileHp.get(`${c},${r}`);
           if (entry && entry.hp < entry.maxHp && this.atlas.cracks) {
@@ -728,6 +784,37 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  drawCampfire(ctx, cf, time) {
+    const x = Math.round(cf.x);
+    const y = Math.round(cf.y);
+    const fl = Math.floor(time * 10) % 3;
+    ctx.save();
+    // Warm flickering fire glow
+    ctx.fillStyle = `rgba(255, 168, 52, ${0.18 + fl * 0.04})`;
+    this.fillPixelCircle(ctx, x, y - 16, 56 + fl * 4, 6);
+    // Logs & stones
+    ctx.fillStyle = '#474c5c';
+    ctx.fillRect(x - 16, y - 6, 8, 6);
+    ctx.fillRect(x + 8, y - 6, 8, 6);
+    ctx.fillStyle = '#633819';
+    ctx.fillRect(x - 12, y - 8, 24, 6);
+    // Animated flame tongues
+    ctx.fillStyle = '#ff6a1a';
+    ctx.fillRect(x - 9, y - 22 - fl * 2, 18, 16 + fl * 2);
+    ctx.fillStyle = '#ffc94d';
+    ctx.fillRect(x - 6, y - 18 - fl, 12, 12 + fl);
+    ctx.fillStyle = '#fff9c4';
+    ctx.fillRect(x - 3, y - 14, 6, 6);
+    // Rising embers
+    for (let i = 0; i < 3; i++) {
+      const ey = ((time * 28 + i * 16) % 36);
+      const ex = Math.round(Math.sin(time * 5 + i * 2) * 8);
+      ctx.fillStyle = i % 2 === 0 ? '#ffe066' : '#ff8a2b';
+      ctx.fillRect(x + ex - 1, y - 20 - Math.round(ey), 3, 3);
+    }
+    ctx.restore();
+  }
+
   drawNPC(ctx, npc, talked, time) {
     const meta = NPCS[npc.id];
     if (!meta) return;
@@ -759,13 +846,47 @@ export class GameRenderer {
     const ex = npc.facing > 0 ? 2 : -4;
     ctx.fillRect(x + ex, y - 41 + bob, 3, 4);
     ctx.fillRect(x + ex + 5, y - 41 + bob, 3, 4);
-    // Hat / Helmet
-    ctx.fillStyle = meta.hatColor;
-    ctx.fillRect(x - 12, y - 54 + bob, 24, 9);
-    ctx.fillRect(x - 8, y - 58 + bob, 16, 4);
-    // Headlamp dot
-    ctx.fillStyle = '#fff5b8';
-    ctx.fillRect(x + (npc.facing > 0 ? 6 : -10), y - 51 + bob, 4, 4);
+    // Distinct NPC Accessories!
+    if (npc.id === 'barnaby') {
+      // Fluffy gray foreman beard
+      ctx.fillStyle = '#d4d8de';
+      ctx.fillRect(x - 7, y - 34 + bob, 14, 7);
+      ctx.fillRect(x - 5, y - 28 + bob, 10, 4);
+    } else if (npc.id === 'vera') {
+      // Brass geologist goggles
+      ctx.fillStyle = '#7beaff';
+      ctx.fillRect(x - 8, y - 49 + bob, 6, 4);
+      ctx.fillRect(x + 2, y - 49 + bob, 6, 4);
+    } else if (npc.id === 'kael') {
+      // Diving cyan visor
+      ctx.fillStyle = '#7beaff';
+      ctx.fillRect(x - 6, y - 42 + bob, 14, 5);
+    } else if (npc.id === 'orin') {
+      // Glowing crystal hermit staff
+      ctx.fillStyle = '#5c3618';
+      ctx.fillRect(x + npc.facing * 14, y - 50, 3, 50);
+      ctx.fillStyle = '#5adfff';
+      ctx.fillRect(x + npc.facing * 14 - 3, y - 56 + bob, 9, 9);
+    } else if (npc.id === 'sol') {
+      // Golden scroll in hand
+      ctx.fillStyle = '#ffe58f';
+      ctx.fillRect(x + npc.facing * 12 - 3, y - 26 + bob, 8, 12);
+    }
+    // Hat / Helmet (Pip gets spotted mushroom cap!)
+    if (npc.id === 'pip') {
+      ctx.fillStyle = '#b25cff';
+      ctx.fillRect(x - 16, y - 56 + bob, 32, 10);
+      ctx.fillRect(x - 11, y - 61 + bob, 22, 6);
+      ctx.fillStyle = '#57f2b9';
+      ctx.fillRect(x - 9, y - 55 + bob, 5, 4);
+      ctx.fillRect(x + 5, y - 57 + bob, 5, 4);
+    } else {
+      ctx.fillStyle = meta.hatColor;
+      ctx.fillRect(x - 12, y - 54 + bob, 24, 9);
+      ctx.fillRect(x - 8, y - 58 + bob, 16, 4);
+      ctx.fillStyle = '#fff5b8';
+      ctx.fillRect(x + (npc.facing > 0 ? 6 : -10), y - 51 + bob, 4, 4);
+    }
     // Speech prompt icon
     const iy = y - 68 + Math.round(Math.sin(time * 5) * 3);
     ctx.font = '8px "Press Start 2P", monospace';
@@ -1226,39 +1347,9 @@ export class GameRenderer {
 
   drawEnemy(ctx, en, time) {
     const sk = en.spriteKind || en.kind;
-    const isBat = sk === 'bat';
-    let scale = en.scale || 1.12;
-    let sx = 1, sy = 1, tilt = 0, bobY = 0;
+    const isFly = !!en.fly;
+    const alpha = en.dead ? Math.max(0, en.deathTimer / (en.maxDeathTimer || 0.55)) : 1;
 
-    if (sk === 'bat') {
-      if (en.state !== 'sleep') {
-        bobY = Math.sin(time * 8 + en.spawnX) * 5;
-        tilt = Math.max(-0.22, Math.min(0.22, (en.vx / 220) * 0.22));
-      }
-    } else if (sk === 'mole') {
-      bobY = Math.abs(Math.sin(time * 12 + en.spawnX)) * -2.5;
-    } else if (sk === 'crystal') {
-      const breath = Math.sin(time * 3 + en.spawnX) * 0.03;
-      sy = 1 + breath;
-      sx = 1 - breath * 0.6;
-      if (en.state === 'slam') { sy = 0.88; sx = 1.1; }
-    } else if (sk === 'slime') {
-      const hop = Math.sin(time * 7 + en.spawnX);
-      sy = 1 + hop * 0.12;
-      sx = 1 - hop * 0.1;
-      bobY = -Math.max(0, hop) * 6;
-    } else if (sk === 'salamander') {
-      sy = 1 + Math.sin(time * 6 + en.spawnX) * 0.05;
-    } else if (sk === 'core_golem') {
-      scale = 2.34;
-      const breath = Math.sin(time * 3.2) * 0.035;
-      sy = 1 + breath;
-      sx = 1 - breath * 0.5;
-      if (en.state === 'windup_slam') { sy = 1.08; tilt = en.facing * -0.08; }
-      if (en.state === 'slam') { sy = 0.88; sx = 1.12; tilt = en.facing * 0.06; }
-    }
-
-    const alpha = en.dead ? Math.max(0, en.deathTimer / 0.55) : 1;
     if (en.miniboss && !en.dead) {
       ctx.save();
       ctx.fillStyle = `rgba(255, 198, 72, ${0.14 + Math.sin(time * 5) * 0.05})`;
@@ -1268,13 +1359,77 @@ export class GameRenderer {
     if (en.slowTimer > 0 && !en.dead) {
       ctx.save();
       ctx.fillStyle = 'rgba(90, 223, 255, 0.25)';
-      this.fillPixelCircle(ctx, Math.round(en.x), Math.round(isBat ? en.y : en.y - en.h / 2), 28, 6);
+      this.fillPixelCircle(ctx, Math.round(en.x), Math.round(isFly ? en.y : en.y - en.h / 2), 28, 6);
       ctx.restore();
     }
-    drawEnemyFrame(
-      ctx, sk, en.animFrame, en.x, en.y, scale,
-      en.facing < 0, en.hitFlash > 0, isBat, alpha, sx, sy, tilt, bobY, en.tint || null
-    );
+
+    let bobY = 0;
+    if (hasCustomEnemyArt(en.kind)) {
+      drawCustomEnemy(ctx, en, time, alpha);
+    } else {
+      const isBat = sk === 'bat';
+      let scale = en.scale || 1.12;
+      let sx = 1, sy = 1, tilt = 0;
+
+      if (sk === 'bat') {
+        if (en.state !== 'sleep') {
+          bobY = Math.sin(time * 8 + en.spawnX) * 5;
+          tilt = Math.max(-0.22, Math.min(0.22, (en.vx / 220) * 0.22));
+        } else if (!en.dead) {
+          // Sleeping bat Zzz indicator!
+          ctx.save();
+          ctx.font = '7px "Press Start 2P", monospace';
+          ctx.fillStyle = '#a8cfff';
+          ctx.textAlign = 'center';
+          const zOff = (time * 14) % 14;
+          ctx.globalAlpha = 1 - zOff / 14;
+          ctx.fillText('z', Math.round(en.x + 12), Math.round(en.y - 16 - zOff));
+          ctx.restore();
+        }
+      } else if (sk === 'mole') {
+        bobY = Math.abs(Math.sin(time * 12 + en.spawnX)) * -2.5;
+      } else if (sk === 'crystal') {
+        const breath = Math.sin(time * 3 + en.spawnX) * 0.03;
+        sy = 1 + breath;
+        sx = 1 - breath * 0.6;
+        if (en.state === 'slam') { sy = 0.88; sx = 1.1; }
+      } else if (sk === 'slime') {
+        const hop = Math.sin(time * 7 + en.spawnX);
+        sy = 1 + hop * 0.12;
+        sx = 1 - hop * 0.1;
+        bobY = -Math.max(0, hop) * 6;
+      } else if (sk === 'salamander') {
+        sy = 1 + Math.sin(time * 6 + en.spawnX) * 0.05;
+      } else if (sk === 'core_golem') {
+        scale = 2.34;
+        const breath = Math.sin(time * 3.2) * 0.035;
+        sy = 1 + breath;
+        sx = 1 - breath * 0.5;
+        if (en.state === 'windup_slam') { sy = 1.08; tilt = en.facing * -0.08; }
+        if (en.state === 'slam') { sy = 0.88; sx = 1.12; tilt = en.facing * 0.06; }
+      }
+
+      drawEnemyFrame(
+        ctx, sk, en.animFrame, en.x, en.y, scale,
+        en.facing < 0, en.hitFlash > 0, isBat, alpha, sx, sy, tilt, bobY, en.tint || null
+      );
+    }
+
+    // Attack telegraph alert '!'
+    if (!en.dead && (en.telegraphTimer || 0) > 0) {
+      const ax = Math.round(en.x);
+      const ay = Math.round((isFly ? en.y - en.h / 2 : en.y - en.h) - 18);
+      ctx.save();
+      ctx.fillStyle = '#0a0b0f';
+      ctx.fillRect(ax - 7, ay - 12, 14, 14);
+      ctx.fillStyle = '#ff5e3a';
+      ctx.fillRect(ax - 5, ay - 10, 10, 10);
+      ctx.font = '8px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff';
+      ctx.fillText('!', ax, ay - 1);
+      ctx.restore();
+    }
 
     if (en.miniboss && !en.dead) {
       // Golden pixel Mini-Boss crown!
@@ -1293,7 +1448,7 @@ export class GameRenderer {
       const bw = en.miniboss ? 68 : 40;
       const bh = en.miniboss ? 8 : 6;
       const bx = Math.round(en.x - bw / 2);
-      const by = Math.round(isBat ? en.y - 34 : en.y - en.h - (en.miniboss ? 32 : 14));
+      const by = Math.round(isFly ? en.y - en.h / 2 - 14 : en.y - en.h - (en.miniboss ? 32 : 14));
       ctx.fillStyle = '#0e1015';
       ctx.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
       ctx.fillStyle = en.slowTimer > 0 ? '#5adfff' : en.miniboss ? '#ffae33' : '#e54b43';
@@ -1317,8 +1472,18 @@ export class GameRenderer {
       ctx.fillRect(0, -5, 68, 10);
       ctx.fillStyle = '#e0fffa';
       ctx.fillRect(28, -3, 46, 6);
+    } else if (pl.equippedWeapon === 'spore') {
+      ctx.fillStyle = '#c978ff';
+      ctx.fillRect(6, -10, 16, 16);
+      ctx.fillStyle = '#6bffcb';
+      ctx.fillRect(18, -6 + Math.round(Math.sin(time * 24) * 5), 8, 8);
+    } else if (pl.equippedWeapon === 'rail') {
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(4, -4, 40, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(8, -2, 32, 4);
     } else {
-      const col = pl.equippedWeapon === 'blade' ? '#58ddff' : pl.equippedWeapon === 'cannon' ? '#ff8b3d' : pl.equippedWeapon === 'rail' ? '#ffe066' : '#fff3d6';
+      const col = pl.equippedWeapon === 'blade' ? '#58ddff' : pl.equippedWeapon === 'cannon' ? '#ff8b3d' : '#fff3d6';
       ctx.globalAlpha = Math.max(0.25, t);
       ctx.fillStyle = col;
       const rad = pl.equippedWeapon === 'blade' ? 10 : 6;
@@ -1355,13 +1520,24 @@ export class GameRenderer {
       ctx.fillRect(x - 8, y - 8, 16, 16);
       ctx.fillStyle = '#ffeb80';
       ctx.fillRect(x - 4, y - 6, 8, 6);
-    } else if (pr.kind === 'spore') {
-      ctx.fillStyle = 'rgba(201, 120, 255, 0.35)';
+    } else if (pr.kind === 'spore' || pr.kind === 'spore_enemy') {
+      ctx.fillStyle = pr.kind === 'spore_enemy' ? 'rgba(107, 255, 203, 0.35)' : 'rgba(201, 120, 255, 0.35)';
       this.fillPixelCircle(ctx, x, y, 14, 4);
-      ctx.fillStyle = '#c978ff';
+      ctx.fillStyle = pr.kind === 'spore_enemy' ? '#6bffcb' : '#c978ff';
       ctx.fillRect(x - 7, y - 7, 14, 14);
-      ctx.fillStyle = '#f2dcff';
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(x - 3, y - 3, 6, 6);
+    } else if (pr.kind === 'web_shot') {
+      ctx.fillStyle = pr.parried ? '#7be8ff' : '#eef4ff';
+      ctx.fillRect(x - 8, y - 2, 16, 4);
+      ctx.fillRect(x - 2, y - 8, 4, 16);
+      ctx.fillRect(x - 5, y - 5, 10, 10);
+    } else if (pr.kind === 'crystal_shard') {
+      ctx.fillStyle = pr.parried ? '#ffe066' : '#5adfff';
+      ctx.fillRect(x - 8, y - 4, 16, 8);
+      ctx.fillRect(x - 4, y - 8, 8, 16);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(x - 2, y - 2, 4, 4);
     } else if (pr.kind === 'rail') {
       ctx.fillStyle = 'rgba(255, 224, 102, 0.45)';
       ctx.fillRect(x - 24, y - 6, 48, 12);
@@ -1486,6 +1662,24 @@ export class GameRenderer {
         if (!game.loreFound?.includes(lt.id)) punch(lt.x, lt.y - 24, 105, 'rgba(82, 224, 255, 0.1)');
       }
     }
+    if (world.campfires) {
+      for (const cf of world.campfires) {
+        punch(cf.x, cf.y - 20, 210 + Math.sin(time * 9) * 8, 'rgba(255, 160, 48, 0.16)');
+      }
+    }
+    if (world.mushrooms) {
+      for (const m of world.mushrooms) {
+        punch(m.x, m.y - 26, 95, 'rgba(195, 125, 255, 0.08)');
+      }
+    }
+    for (const it of world.items) {
+      if (it.collected) continue;
+      if (it.kind === 'sigil') punch(it.x, it.y, 155, 'rgba(255, 120, 212, 0.14)');
+      else if (it.kind === 'relic') punch(it.x, it.y, 115, 'rgba(255, 214, 92, 0.11)');
+    }
+    if (game.coreShard && !game.coreShard.collected) {
+      punch(game.coreShard.x, game.coreShard.y, 260, 'rgba(255, 224, 102, 0.18)');
+    }
     if (game.events?.supplyCrates) {
       for (const sc of game.events.supplyCrates) {
         punch(sc.x, sc.y, 160, 'rgba(115, 224, 143, 0.12)');
@@ -1517,10 +1711,10 @@ export class GameRenderer {
   }
 
   drawDepthGauge(ctx, w, h, depthM) {
-    if (w < 480 || h < 460) return;
+    if (w < 640 || h < 480) return;
     const gx = Math.round(w - 22);
-    const gy0 = Math.round(Math.max(96, h * 0.22));
-    const gh = Math.round(Math.min(264, h * 0.48));
+    const gy0 = Math.round(Math.max(118, h * 0.24));
+    const gh = Math.round(Math.min(240, h * 0.42));
     ctx.save();
     ctx.fillStyle = '#11131a';
     ctx.fillRect(gx - 8, gy0 - 2, 16, gh + 4);
@@ -1592,10 +1786,13 @@ export class GameRenderer {
     const dx = sx - w / 2;
     const dy = sy - h / 2;
     const ang = Math.atan2(dy, dx);
-    const padX = Math.min(w * 0.40, w / 2 - (game.touchEnabled ? 58 : 48));
-    const padY = Math.min(h * 0.34, h / 2 - (game.touchEnabled && h > w ? 160 : 96));
+    const padX = Math.min(w * 0.38, Math.max(80, w / 2 - (game.touchEnabled ? 68 : 54)));
+    const topSafe = h > w && w <= 600 ? 158 : 108;
+    const botSafe = game.touchEnabled && h > w ? 226 : h <= 480 ? 116 : 98;
+    const centerY = (topSafe + (h - botSafe)) / 2;
+    const padY = Math.max(54, ((h - botSafe) - topSafe) / 2 - 18);
     const ax = Math.round(w / 2 + Math.cos(ang) * padX);
-    const ay = Math.round(h / 2 + Math.sin(ang) * padY);
+    const ay = Math.round(centerY + Math.sin(ang) * padY);
     const distM = Math.round(Math.hypot(target.x - game.player.x, target.y - game.player.y) / 14);
     const pulse = Math.sin(time * 6) * 2;
 
@@ -1632,11 +1829,11 @@ export class GameRenderer {
   drawMiniMap(ctx, w, h, world, game, time) {
     const isShort = h < 480;
     const mh = isShort
-      ? Math.max(150, h - 135)
-      : Math.min(460, Math.max(200, h - (w < 540 ? 290 : 240)));
-    const mw = Math.min(360, Math.max(185, Math.round(mh * 0.62)), w - 44);
+      ? Math.max(145, h - 148)
+      : Math.min(460, Math.max(190, h - (w < 600 ? 310 : 250)));
+    const mw = Math.min(360, Math.max(170, Math.round(mh * 0.62)), w - 44);
     const ox = Math.round((w - mw) / 2);
-    const oy = Math.round((h - mh) / 2) + (isShort ? 8 : -4);
+    const oy = Math.round((h - mh) / 2) + (isShort ? 4 : (w < 600 ? 12 : -4));
     const cw = mw / WORLD_COLS;
     const ch = mh / WORLD_ROWS;
 
@@ -1653,7 +1850,7 @@ export class GameRenderer {
     ctx.font = '8px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe078';
-    ctx.fillText('ABYSSAL RADAR 6,371m [M]', ox + mw / 2, oy - 10);
+    ctx.fillText(w < 420 ? 'RADAR 6,371m (TAP)' : 'ABYSSAL RADAR 6,371m [M]', ox + mw / 2, oy - 10);
 
     for (let r = 0; r < WORLD_ROWS; r++) {
       for (let c = 0; c < WORLD_COLS; c++) {

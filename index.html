@@ -9,21 +9,21 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
   <meta name="theme-color" content="#131722" />
-  <meta name="description" content="Core Delver 4.0 — Clean 16-bit underground adventure from the surface to 6,371m, redesigned for desktop and iPhone touch play." />
-  <title>Core Delver 4.0</title>
+  <meta name="description" content="Core Delver 5.0 — Classic 16-bit underground adventure from surface camp to 6,371m with 18 animated enemies, zero-overlap Phone/iPad/PC HUD, Xbox & Arcade Joystick support." />
+  <title>Core Delver 5.0</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=12" />
+  <link rel="stylesheet" href="css/styles.css?v=13" />
 </head>
 <body>
   <div id="game-shell">
     <canvas id="game-canvas" aria-label="Core Delver Game Canvas"></canvas>
 
-    <!-- IN-GAME HUD (4.0 Clean Layout) -->
+    <!-- IN-GAME HUD (5.0 Zero-Overlap Adaptive Layout) -->
     <div id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-top">
         <!-- Left: Vitals, Energy & XP -->
@@ -77,19 +77,46 @@
             </div>
           </div>
           <div class="hud-actions">
+            <span id="save-dot" class="save-dot hidden" title="Auto-saved" aria-label="Auto-saved">💾</span>
             <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
             <button id="btn-pause" class="icon-btn" type="button" title="Pause & Save" aria-label="Pause and Save">⏸</button>
           </div>
         </div>
       </div>
 
-      <!-- Tutorial Hint Pill -->
-      <div id="tutorial-pill" class="tutorial-pill hidden">
-        <span id="tutorial-text">1/6 • Move with A/D or ◀ ▶</span>
-        <button id="btn-tut-skip" class="tut-skip-btn" type="button" title="Skip Tutorial" aria-label="Skip Tutorial">✕</button>
+      <!-- Unified Non-Overlapping Alert Stack (Boss / Tutorial / Event / Buffs) -->
+      <div id="hud-alerts" class="hud-alerts">
+        <!-- Boss Health Bar -->
+        <div id="boss-hud" class="boss-hud hidden">
+          <div class="boss-name-row">
+            <span id="boss-name">CORE GOLEM</span>
+            <span id="boss-phase">PHASE I</span>
+          </div>
+          <div class="boss-bar-track">
+            <div id="boss-hp-fill" class="boss-bar-fill" style="width:100%"></div>
+          </div>
+        </div>
+
+        <!-- Tutorial Hint Pill -->
+        <div id="tutorial-pill" class="tutorial-pill hidden">
+          <span id="tutorial-text">1/6 • Move with A/D or ◀ ▶</span>
+          <button id="btn-tut-skip" class="tut-skip-btn" type="button" title="Skip Tutorial" aria-label="Skip Tutorial">✕</button>
+        </div>
+
+        <!-- Active Special Event Pill -->
+        <div id="event-hud" class="event-hud hidden">
+          <span id="event-icon" class="event-icon">★</span>
+          <div class="event-meta">
+            <div id="event-name" class="event-name">GOLD RUSH!</div>
+            <div class="event-bar-track"><div id="event-bar-fill" class="event-bar-fill" style="width:100%"></div></div>
+          </div>
+        </div>
+
+        <!-- Overdrive / Haste / Combo / Web Buff Pill -->
+        <div id="buff-hud" class="buff-hud hidden">⚡ OVERDRIVE</div>
       </div>
 
-      <!-- Active Quest Pill -->
+      <!-- Active Quest Pill (Desktop / iPad wide only so phones stay crisp) -->
       <div id="quest-pill" class="quest-pill hidden">📜 Break Ground (0/3)</div>
 
       <!-- Quick-Item & Tools Bar (Clickable/Tappable!) -->
@@ -114,19 +141,11 @@
         </button>
       </div>
 
+      <!-- Weapon Switch Toast Micro-Pill -->
+      <div id="weapon-toast" class="weapon-toast hidden"></div>
+
       <!-- Weapon Quick Bar -->
       <div id="weapon-bar" class="weapon-bar" role="toolbar" aria-label="Weapons"></div>
-
-      <!-- Boss Health Bar -->
-      <div id="boss-hud" class="boss-hud hidden">
-        <div class="boss-name-row">
-          <span id="boss-name">CORE GOLEM</span>
-          <span id="boss-phase">PHASE I</span>
-        </div>
-        <div class="boss-bar-track">
-          <div id="boss-hp-fill" class="boss-bar-fill" style="width:100%"></div>
-        </div>
-      </div>
 
       <!-- Contextual Interaction Prompt -->
       <button id="context-prompt" class="context-prompt hidden" type="button"></button>
@@ -137,18 +156,6 @@
         <h2 id="banner-title"></h2>
         <p id="banner-sub"></p>
       </div>
-
-      <!-- Active Special Event Pill -->
-      <div id="event-hud" class="event-hud hidden">
-        <span id="event-icon" class="event-icon">★</span>
-        <div class="event-meta">
-          <div id="event-name" class="event-name">GOLD RUSH!</div>
-          <div class="event-bar-track"><div id="event-bar-fill" class="event-bar-fill" style="width:100%"></div></div>
-        </div>
-      </div>
-
-      <!-- Overdrive / Combo Buff Pill -->
-      <div id="buff-hud" class="buff-hud hidden">⚡ OVERDRIVE</div>
     </div>
 
     <!-- TOAST NOTIFICATIONS -->
@@ -179,7 +186,7 @@
       </div>
     </div>
 
-    <!-- MAIN MENU OVERLAY (4.0 Clean & Simple) -->
+    <!-- MAIN MENU OVERLAY (5.0 Clean & Simple) -->
     <div id="menu-screen" class="overlay menu-overlay">
       <div class="menu-panel">
         <div class="menu-hero">
@@ -187,9 +194,9 @@
             <img src="assets/sprites/player_portrait.png" alt="Core Delver Explorer" class="hero-portrait" draggable="false" />
           </div>
           <div class="hero-titles">
-            <p class="eyebrow">v4.0 • 6,371m</p>
+            <p class="eyebrow">v5.0 • 6,371m</p>
             <h1 class="game-title">CORE DELVER</h1>
-            <p class="subtitle">Desktop, iPhone, Xbox &amp; Arcade Joystick ready.</p>
+            <p class="subtitle">18 animated foes • Phone, iPad, Xbox &amp; Arcade ready.</p>
           </div>
         </div>
 
@@ -226,7 +233,7 @@
             </label>
           </div>
           <span id="gp-badge" class="gp-badge hidden">🎮 Controller</span>
-          <span class="version-tag">v4.0 • Joystick + Touch</span>
+          <span class="version-tag">v5.0 • 6,371m</span>
         </div>
       </div>
     </div>
@@ -238,8 +245,8 @@
         <h2 class="intro-title">ABYSSAL EXPEDITION</h2>
         <div class="intro-story">
           <p>A colossal seal at <strong>5,800 meters</strong> locks away the Earth's true Core, <strong>6,371 meters</strong> beneath our boots. Survey teams uncovered <strong>8 strata</strong> spanning sunlit camps, sunken aquifers, fungal depths, and gilded catacombs.</p>
-          <p>Collect the <strong>4 Ancient Sigils</strong> (guarded by Mini-Bosses — or hidden in secret side shrines for 0-kill runs!) to shatter the Core Seal. Recover <strong>16 Relics</strong>, <strong>10 Lore Tablets</strong>, and all <strong>8 Weapons</strong>.</p>
-          <p class="intro-tip">Tip: Drink <strong>Elixirs [R]</strong> for Haste, place <strong>Torches [T]</strong> in the dark, parry projectiles, or enable <strong>Peaceful Mode</strong> anytime!</p>
+          <p>Collect the <strong>4 Ancient Sigils</strong> (guarded by Mini-Bosses — or hidden in secret side shrines for 0-kill runs!) to shatter the Core Seal. Recover <strong>16 Relics</strong>, <strong>10 Lore Tablets</strong>, <strong>26 Trophies</strong>, and all <strong>8 Weapons</strong>.</p>
+          <p class="intro-tip">Tip: Rest by the <strong>Surface Campfire</strong> to heal, drink <strong>Elixirs [R]</strong> for Haste, parry projectiles, or enable <strong>Peaceful Mode</strong> anytime!</p>
         </div>
         <div class="modal-buttons single-row">
           <button id="btn-intro-start" class="btn btn-primary" type="button">BEGIN DESCENT ▶</button>
@@ -285,7 +292,7 @@
           <h2>📖 EXPEDITION CODEX</h2>
           <button id="btn-codex-close" class="icon-btn" type="button" aria-label="Close">✕</button>
         </div>
-        <div class="tab-bar">
+        <div class="tab-bar tab-bar-scroll">
           <button class="tab-btn active" type="button" data-codex-tab="quests">QUESTS</button>
           <button class="tab-btn" type="button" data-codex-tab="bestiary">BESTIARY</button>
           <button class="tab-btn" type="button" data-codex-tab="relics">RELICS</button>
@@ -299,7 +306,7 @@
       </div>
     </div>
 
-    <!-- PAUSE MODAL -->
+    <!-- PAUSE MODAL (5.0 Compact Fit Across All Screens) -->
     <div id="pause-screen" class="overlay modal-overlay hidden">
       <div class="modal-card">
         <div class="modal-header">
@@ -308,9 +315,12 @@
         </div>
         <div id="pause-stats" class="stat-grid"></div>
         <div id="gp-pause-status" class="gp-pause-status">🎮 No Controller Connected</div>
-        <div class="relic-showcase">
-          <div class="section-label">RELICS DISCOVERED</div>
-          <div id="pause-relics" class="relic-dots-grid"></div>
+        <div class="relic-showcase pause-relic-compact">
+          <div class="section-label-row">
+            <span class="section-label">RELICS</span>
+            <span id="pause-relic-count" class="relic-count-pill">0/16</span>
+          </div>
+          <div id="pause-relics" class="relic-mini-row"></div>
         </div>
         <div class="modal-buttons pause-btn-grid">
           <button id="btn-resume" class="btn btn-primary btn-span-2" type="button">RESUME</button>
@@ -402,7 +412,7 @@
               <li><kbd>F</kbd> / <kbd>Enter</kbd> <span>NPC / Lore / Forge / Warp</span></li>
               <li><kbd>P</kbd> / <kbd>Esc</kbd> <span>Pause &amp; Settings</span></li>
             </ul>
-            <h3>8 STRATA (0m → 6,371m)</h3>
+            <h3 class="strata-heading">8 STRATA (0m → 6,371m)</h3>
             <p class="strata-note">Surface (0m) → Caverns (400m) → Aquifer (1,200m) → Fungal (2,100m) → Crystal (3,000m) → Catacombs (3,950m) → Mantle (4,850m) → Inner Core (5,800m–6,371m)</p>
           </div>
           <div class="guide-col">
@@ -459,6 +469,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=12"></script>
+  <script type="module" src="js/main.js?v=13"></script>
 </body>
 </html>

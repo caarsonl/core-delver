@@ -12,6 +12,9 @@ export class ParticleSystem {
   }
 
   burst(x, y, count, color, speed = 180, life = 0.45, size = 4, gravity = 520, spread = Math.PI * 2, angle = 0) {
+    if (this.particles.length > 360) {
+      this.particles.splice(0, this.particles.length - 320);
+    }
     for (let i = 0; i < count; i++) {
       const a = angle + (Math.random() - 0.5) * spread;
       const spd = speed * (0.4 + Math.random() * 0.8);
@@ -29,10 +32,12 @@ export class ParticleSystem {
   }
 
   ring(x, y, color, maxRadius = 60, life = 0.35, width = 4) {
+    if (this.rings.length > 24) this.rings.shift();
     this.rings.push({ x, y, r: 8, maxRadius, life, maxLife: life, color, width });
   }
 
   text(x, y, str, color = '#fff', size = 12, life = 0.85) {
+    if (this.texts.length > 28) this.texts.shift();
     this.texts.push({ x, y, vy: -48, str, color, size: Math.max(9, Math.min(13, Math.round(size * 0.72))), life, maxLife: life });
   }
 

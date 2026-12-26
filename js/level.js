@@ -1,4 +1,4 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=12';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=13';
 
 export function buildWorld() {
   const tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);
@@ -72,6 +72,8 @@ export function buildWorld() {
   const elevators = [];
   const signs = [];
   const drips = [];
+  const campfires = [];
+  const flowers = [];
   const shaftLadders = []; // Collected and stamped AFTER all carving!
   const sealGateTiles = []; // Coordinates of the 4-Sigil Core barrier!
 
@@ -97,16 +99,20 @@ export function buildWorld() {
       collected: false, bob: Math.random() * 6.28,
     });
   };
+  const FLYERS = new Set(['bat', 'spider', 'jelly', 'wisp', 'ember_imp']);
   const addEnemy = (id, kind, c, r, minC, maxC) => {
+    const isFly = FLYERS.has(kind);
     enemies.push({
       id, kind,
       x: (c + 0.5) * TILE,
-      y: kind === 'bat' ? (r + 0.5) * TILE : (r + 1) * TILE,
+      y: isFly ? (r + 0.5) * TILE : (r + 1) * TILE,
+      anchorY: kind === 'spider' ? (r - 1) * TILE : undefined,
       patrolMin: (minC + 0.5) * TILE,
       patrolMax: (maxC + 0.5) * TILE,
     });
   };
   const addProp = (kind, c, r) => props.push({ kind, x: (c + 0.5) * TILE, y: (r + 1) * TILE });
+  const addCampfire = (c, r) => campfires.push({ x: (c + 0.5) * TILE, y: (r + 1) * TILE });
   const addNPC = (id, c, r, facing = 1) => npcs.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE, facing, talked: false });
   const addLore = (id, c, r) => loreTablets.push({ id, x: (c + 0.5) * TILE, y: (r + 1) * TILE, read: false });
   const addCrate = (id, c, r, kind = 'crate') => crates.push({ id, kind, x: (c + 0.5) * TILE, y: (r + 1) * TILE, broken: false });
@@ -146,12 +152,17 @@ export function buildWorld() {
 
   // Camp layout centered near col 44
   addProp('tent', 31, 9);
+  addCampfire(34, 9);
   addNPC('barnaby', 36, 9, 1);
   addAnvil('anvil_surface', 39, 9);
   addCP('surface_camp', 44, 9, 'Surface Camp', 0);
   addProp('sign_down', 49, 9);
   addProp('headframe', 54, 9);
   addGoldTrail([[46, 9], [48, 9], [52, 9]]);
+  for (let fc = 22; fc <= 70; fc += 6) {
+    if (fc >= 30 && fc <= 57) continue;
+    flowers.push({ x: (fc + 0.5) * TILE, y: 10 * TILE, col: fc % 4 === 0 ? '#ffe066' : fc % 3 === 0 ? '#ff8fb1' : '#fff5f8' });
+  }
 
   // Entry Shaft down to First Sub-Level (rows 10..26)
   addShaft(52, 57, 10, 26, 54);
@@ -171,6 +182,7 @@ export function buildWorld() {
   addCrate('cr_s1', 48, 26, 'crate');
   addCrate('cr_s2', 66, 23, 'pot');
   addCrate('cr_s3', 80, 26, 'crate');
+  addCrate('cr_s4', 50, 26, 'pot');
   addOreCluster(59, 26, T.COPPER_ORE, 2);
   addOreCluster(72, 26, T.GOLD_ORE, 2);
   addOreCluster(84, 26, T.COPPER_ORE, 2);
@@ -179,6 +191,7 @@ export function buildWorld() {
   addChest('chest_drill', 23, 26, 'weapon', 'drill', 'Pneumatic Drill');
   addItem('sub_gem_w', 'gem', 25, 26, 35);
   addEnemy('e_s_mole1', 'mole', 36, 26, 30, 48);
+  addEnemy('e_s_beetle1', 'beetle', 65, 26, 58, 76);
   addEnemy('e_s_bat1', 'bat', 70, 21, 60, 82);
   addDrip(44, 20, '#78b8d6');
   addDrip(74, 20, '#78b8d6');
@@ -204,6 +217,8 @@ export function buildWorld() {
   addCrate('cr_c2', 74, 40, 'pot');
   addMush(36, 44, -840, '#e65573');
   addEnemy('e_c_mole1', 'mole', 26, 44, 16, 40);
+  addEnemy('e_c_beetle1', 'beetle', 44, 44, 34, 58);
+  addEnemy('e_c_spider1', 'spider', 66, 40, 63, 76);
   addEnemy('e_c_bat1', 'bat', 48, 39, 36, 62);
   addEnemy('e_c_mole2', 'mole', 68, 44, 60, 82);
 
@@ -225,8 +240,9 @@ export function buildWorld() {
   addProp('lantern', 64, 54);
   addProp('lantern', 92, 57);
   addEnemy('e_c_mole3', 'mole', 30, 58, 24, 42);
+  addEnemy('e_c_spider2', 'spider', 38, 53, 30, 46);
   addEnemy('e_c_bat2', 'bat', 54, 53, 44, 66);
-  addEnemy('e_c_mole4', 'mole', 74, 58, 60, 82);
+  addEnemy('e_c_beetle2', 'beetle', 68, 58, 58, 82);
   addOreCluster(62, 58, T.GOLD_ORE, 2);
 
   // Lower Caverns Boss Hall -> Mini-Boss #1: IRON MOLE KING + optional 0-kill Amber Sigil Shrine!
@@ -265,7 +281,8 @@ export function buildWorld() {
   addOreCluster(88, 96, T.GOLD_ORE, 2);
   addCrate('cr_a1', 64, 92, 'pot');
   addEnemy('e_a_slime1', 'slime', 46, 96, 42, 58);
-  addEnemy('e_a_bat1', 'bat', 68, 90, 52, 82);
+  addEnemy('e_a_crab1', 'crab', 28, 96, 18, 42);
+  addEnemy('e_a_jelly1', 'jelly', 68, 91, 54, 84);
   addDrip(30, 88, '#63e2ff', 1.8);
   addDrip(66, 88, '#63e2ff', 2.1);
 
@@ -283,8 +300,8 @@ export function buildWorld() {
   addLore('lore_4', 86, 114);
   addOreCluster(12, 114, T.GOLD_ORE, 2);
   addOreCluster(93, 114, T.GEM_ORE, 2);
-  addEnemy('e_a_slime2', 'slime', 28, 114, 12, 34);
-  addEnemy('e_a_bat2', 'bat', 54, 107, 36, 76);
+  addEnemy('e_a_crab2', 'crab', 26, 114, 12, 34);
+  addEnemy('e_a_jelly2', 'jelly', 54, 108, 36, 76);
 
   // Tidal Basin -> Mini-Boss #2: TIDE LEVIATHAN + Tide Sigil Shrine!
   addShaft(86, 91, 114, 132, 88);
@@ -318,8 +335,8 @@ export function buildWorld() {
   addProp('lantern', 74, 145);
   addCrate('cr_f1', 24, 146, 'pot');
   addOreCluster(14, 150, T.GEM_ORE, 2);
-  addEnemy('e_f_slime1', 'slime', 60, 150, 52, 76);
-  addEnemy('e_f_bat1', 'bat', 76, 143, 62, 92);
+  addEnemy('e_f_shroom1', 'shroom', 60, 150, 50, 76);
+  addEnemy('e_f_spider1', 'spider', 76, 144, 62, 90);
 
   // Mycelium Maze (rows 158..168) -> Spore Staff weapon!
   addShaft(78, 83, 150, 168, 80);
@@ -338,8 +355,8 @@ export function buildWorld() {
   addAnvil('anvil_fungal', 90, 168);
   addProp('lantern', 18, 163);
   addProp('lantern', 88, 167);
-  addEnemy('e_f_slime2', 'slime', 32, 168, 14, 48);
-  addEnemy('e_f_bat2', 'bat', 56, 160, 40, 78);
+  addEnemy('e_f_shroom2', 'shroom', 32, 168, 14, 48);
+  addEnemy('e_f_spider2', 'spider', 56, 160, 42, 74);
 
   // Deep Spore Pit (rows 176..184)
   addShaft(16, 21, 168, 184, 18);
@@ -351,7 +368,7 @@ export function buildWorld() {
   addOreCluster(46, 184, T.GEM_ORE, 3);
   addCrate('cr_f2', 32, 180);
   addCrate('cr_f3', 82, 184, 'pot');
-  addEnemy('e_f_slime3', 'slime', 50, 184, 30, 70);
+  addEnemy('e_f_shroom3', 'shroom', 50, 184, 30, 70);
   addEnemy('e_f_sal1', 'salamander', 78, 184, 62, 92);
 
   // ==================== 5. CRYSTAL GROTTO (Rows 191..248, 3,000m..3,949m) ====================
@@ -369,7 +386,7 @@ export function buildWorld() {
   addLore('lore_6', 25, 200);
   addOreCluster(14, 204, T.GEM_ORE, 3);
   addEnemy('e_cr_g1', 'crystal', 74, 204, 64, 90);
-  addEnemy('e_cr_b1', 'bat', 38, 197, 22, 60);
+  addEnemy('e_cr_w1', 'wisp', 38, 198, 20, 58);
 
   // Prism Split Cavern (rows 214..222) -> Frost-Crystal Blade!
   addShaft(20, 25, 204, 222, 22);
@@ -383,6 +400,7 @@ export function buildWorld() {
   addOreCluster(92, 222, T.GEM_ORE, 2);
   addCrate('cr_cr1', 28, 222);
   addEnemy('e_cr_g2', 'crystal', 44, 222, 28, 58);
+  addEnemy('e_cr_w2', 'wisp', 66, 215, 48, 84);
   addEnemy('e_cr_g3', 'crystal', 72, 222, 60, 86);
 
   // Warden Sanctum -> Mini-Boss #3: QUARTZ WARDEN + Prism Sigil Shrine!
@@ -413,8 +431,8 @@ export function buildWorld() {
   addOreCluster(14, 262, T.MYTHRIL_ORE, 2);
   addOreCluster(88, 262, T.MYTHRIL_ORE, 2);
   addCrate('cr_cat1', 66, 258, 'pot');
-  addEnemy('e_cat_g1', 'crystal', 74, 262, 62, 90);
-  addEnemy('e_cat_s1', 'salamander', 32, 262, 18, 44);
+  addEnemy('e_cat_sk1', 'skeleton', 74, 262, 60, 90);
+  addEnemy('e_cat_sk2', 'skeleton', 32, 262, 16, 44);
 
   // Trial Gauntlet (rows 270..278) -> Rune Railgun!
   addShaft(18, 23, 262, 278, 20);
@@ -429,7 +447,7 @@ export function buildWorld() {
   addItem('rel_scarab', 'relic', 48, 273, 1, 'scarab');
   addItem('rel_tablet_gold', 'relic', 92, 274, 1, 'tablet_gold');
   addLore('lore_8', 12, 277);
-  addEnemy('e_cat_b1', 'bat', 46, 271, 28, 78);
+  addEnemy('e_cat_w1', 'wisp', 46, 271, 28, 78);
 
   // Royal Crypt (rows 288..296)
   addShaft(86, 91, 278, 296, 88);
@@ -442,7 +460,7 @@ export function buildWorld() {
   addProp('lantern', 50, 295);
   addProp('lantern', 76, 295);
   addOreCluster(40, 296, T.MYTHRIL_ORE, 3);
-  addEnemy('e_cat_s2', 'salamander', 52, 296, 32, 76);
+  addEnemy('e_cat_sk3', 'skeleton', 52, 296, 32, 76);
   addEnemy('e_cat_g2', 'crystal', 70, 296, 56, 84);
 
   // ==================== 7. VOLCANIC MANTLE (Rows 303..358, 4,850m..5,799m) ====================
@@ -456,7 +474,7 @@ export function buildWorld() {
   addLore('lore_9', 26, 312);
   addOreCluster(14, 316, T.MYTHRIL_ORE, 2);
   addEnemy('e_m_slime1', 'slime', 66, 316, 56, 86);
-  addEnemy('e_m_sal1', 'salamander', 32, 316, 18, 46);
+  addEnemy('e_m_imp1', 'ember_imp', 32, 311, 18, 52);
 
   // Great Magma Crossing (rows 324..334) -> Magma Cannon!
   addShaft(78, 83, 316, 334, 80);
@@ -477,7 +495,7 @@ export function buildWorld() {
   addMush(21, 330, -900, '#ff8a2b');
   addMush(73, 329, -900, '#ff8a2b');
   addEnemy('e_m_sal2', 'salamander', 37, 329, 34, 41);
-  addEnemy('e_m_bat1', 'bat', 54, 326, 20, 80);
+  addEnemy('e_m_imp2', 'ember_imp', 56, 325, 22, 80);
 
   // Drake Caldera -> Mini-Boss #4: MAGMA DRAKE + Ember Sigil Shrine!
   addShaft(10, 15, 334, 352, 12);
@@ -503,6 +521,7 @@ export function buildWorld() {
   addOreCluster(16, 372, T.MYTHRIL_ORE, 3);
   addProp('lantern', 36, 371);
   addProp('lantern', 64, 371);
+  addEnemy('e_core_imp', 'ember_imp', 26, 366, 18, 44);
 
   // Grand Chute down to the Colossal Molten Core Arena (sealed by the 4-Sigil Gate!)
   addShaft(50, 56, 372, 386, 53);
@@ -579,6 +598,8 @@ export function buildWorld() {
     elevators,
     signs,
     drips,
+    campfires,
+    flowers,
     butterflies,
     sealGateTiles,
     coreShardSpot: { x: 54.5 * TILE, y: (CORE_ROW + 0.2) * TILE },

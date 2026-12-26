@@ -1677,3 +1677,447 @@ html, body, #game-shell {
   width: min(860px, 95vw);
 }
 
+/* ==================== CORE DELVER 5.0 — ZERO-OVERLAP ADAPTIVE GUI ==================== */
+
+/* Unified non-overlapping alert stack directly below .hud-top */
+.hud-alerts {
+  position: fixed;
+  top: calc(74px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 14;
+}
+.hud-alerts .boss-hud,
+.hud-alerts .tutorial-pill,
+.hud-alerts .event-hud,
+.hud-alerts .buff-hud {
+  position: static;
+  transform: none;
+  left: auto;
+  top: auto;
+  max-width: 100%;
+  margin: 0;
+}
+.hud-alerts .boss-hud {
+  width: min(440px, 92vw);
+}
+.hud-alerts .tutorial-pill {
+  pointer-events: auto;
+  text-align: center;
+  line-height: 1.35;
+}
+.hud-alerts .event-hud {
+  min-width: 170px;
+}
+
+/* Auto-save micro-indicator next to HUD buttons */
+.save-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  align-self: center;
+  font-size: 13px;
+  background: rgba(20, 42, 28, 0.88);
+  border: 2px solid #6be09a;
+  box-shadow: 0 2px 0 #0a0b0f;
+  pointer-events: none;
+  animation: savePulse 0.7s ease infinite alternate;
+}
+@keyframes savePulse {
+  from { opacity: 0.6; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+
+/* Low-HP Potion pulse */
+.qi-btn.low-hp-pulse {
+  border-color: #ff6b6b !important;
+  background: rgba(140, 26, 26, 0.88) !important;
+  animation: hpAlertPulse 0.65s steps(2, end) infinite;
+}
+@keyframes hpAlertPulse {
+  0%, 100% { box-shadow: 0 0 0 2px #ff6b6b, 0 0 12px rgba(255, 90, 90, 0.75); }
+  50% { box-shadow: 0 0 0 1px #752222; }
+}
+
+/* Weapon switch micro-toast sitting cleanly above the weapon bar */
+.weapon-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(74px + var(--safe-bottom));
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  background: rgba(16, 20, 30, 0.92);
+  border: 2px solid var(--accent-amber);
+  color: #ffe699;
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  max-width: min(360px, 90vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 16;
+  box-shadow: var(--pixel-shadow);
+}
+body.touch-active .weapon-toast {
+  bottom: calc(222px + var(--safe-bottom));
+}
+
+/* Compact Pause Relics Strip so Pause never overflows shorter phones */
+.pause-relic-compact {
+  background: #121520;
+  border: 2px solid #353c52;
+  padding: 7px 9px;
+}
+.section-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.section-label-row .section-label { margin: 0; }
+.relic-count-pill {
+  font-family: var(--font-display);
+  font-size: 7.5px;
+  color: var(--accent-amber);
+}
+.relic-mini-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+.relic-dot-chip {
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  background: #1b2030;
+  border: 1.5px solid #31374d;
+  color: rgba(255, 244, 223, 0.25);
+}
+.relic-dot-chip.found {
+  border-color: var(--accent-amber);
+  background: #3d2c12;
+  color: var(--accent-amber);
+}
+
+/* Codex Set Bonus Strip & Bestiary Status Badges */
+.set-bonus-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 7px 9px;
+  background: #101420;
+  border: 2px solid #39425a;
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  color: var(--ink-muted);
+}
+.set-bonus-strip strong { color: var(--accent-amber); }
+.set-bonus-strip .sb-on {
+  color: #73e08f;
+  font-weight: 700;
+}
+.badge-found {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 5px;
+  background: #1e3b28;
+  border: 1px solid #6be09a;
+  color: #a8ffbc;
+  font-size: 6.5px;
+}
+.badge-unseen {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 2px 5px;
+  background: #1d202e;
+  border: 1px solid #444b66;
+  color: #8f96aa;
+  font-size: 6.5px;
+}
+
+/* Scrollable Codex tabs on narrow phones */
+.tab-bar-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  padding-bottom: 2px;
+}
+.tab-bar-scroll::-webkit-scrollbar { display: none; }
+.tab-bar-scroll .tab-btn { flex: 0 0 auto; white-space: nowrap; }
+
+/* Breathing room above 8 STRATA heading in Controls modal */
+.strata-heading {
+  margin-top: 12px !important;
+}
+
+/* Keep Quick-Item bar clear of Toast container & Quest Pill */
+.toast-container {
+  max-width: min(300px, calc(100vw - 24px));
+}
+.quest-pill {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Keep Desktop weapon-bar clear of Quick-Item bar (no overlap at 1280x712!) */
+@media (min-width: 901px) {
+  .weapon-bar {
+    max-width: calc(100vw - 560px);
+  }
+  .toast-container {
+    top: calc(114px + var(--safe-top));
+  }
+  .hud-alerts {
+    max-width: calc(100vw - 540px);
+  }
+}
+
+/* ===== iPad Landscape / Medium Tablet (901px - 1180px) ===== */
+@media (min-width: 901px) and (max-width: 1180px) and (min-height: 500px) {
+  .hud-alerts {
+    top: calc(74px + var(--safe-top));
+    max-width: min(460px, calc(100vw - 380px));
+  }
+  .weapon-bar {
+    max-width: calc(100vw - 440px);
+    padding: 4px;
+    gap: 3px;
+  }
+  .weapon-slot { width: 44px; height: 46px; }
+  .weapon-slot .w-name { display: none; }
+  .qi-btn { width: 36px; height: 40px; }
+  body.touch-active .quick-item-bar {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(80px + var(--safe-bottom));
+  }
+  body.touch-active .weapon-bar {
+    bottom: calc(12px + var(--safe-bottom));
+    max-width: calc(100vw - 360px);
+  }
+  body.touch-active .weapon-toast {
+    bottom: calc(136px + var(--safe-bottom));
+  }
+  body.touch-active .context-prompt {
+    bottom: calc(138px + var(--safe-bottom));
+  }
+}
+
+/* ===== iPad Portrait (601px - 900px) ===== */
+@media (min-width: 601px) and (max-width: 900px) {
+  .quest-pill { display: none; }
+  .hud-alerts {
+    top: calc(78px + var(--safe-top));
+    width: min(500px, calc(100vw - 24px));
+  }
+  .toast-container {
+    top: calc(132px + var(--safe-top));
+    right: 12px;
+    left: auto;
+  }
+  .quick-item-bar {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(74px + var(--safe-bottom));
+  }
+  .weapon-bar {
+    bottom: calc(12px + var(--safe-bottom));
+    max-width: calc(100vw - 28px);
+  }
+  .weapon-toast {
+    bottom: calc(130px + var(--safe-bottom));
+  }
+  .context-prompt {
+    bottom: calc(132px + var(--safe-bottom));
+  }
+  body.touch-active .quick-item-bar {
+    top: calc(78px + var(--safe-top));
+    bottom: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  body.touch-active .hud-alerts {
+    top: calc(144px + var(--safe-top));
+  }
+  body.touch-active .weapon-bar {
+    bottom: calc(14px + var(--safe-bottom));
+    max-width: calc(100vw - 350px);
+  }
+  body.touch-active .weapon-toast {
+    bottom: calc(78px + var(--safe-bottom));
+  }
+  body.touch-active .context-prompt {
+    bottom: calc(82px + var(--safe-bottom));
+  }
+  #controls-screen .guide-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ===== iPhone & Narrow Portrait (<= 600px wide) ===== */
+@media (max-width: 600px) and (orientation: portrait) {
+  .hud-alerts {
+    top: calc(142px + var(--safe-top));
+    width: calc(100vw - 16px);
+    gap: 4px;
+  }
+  .hud-alerts .tutorial-pill {
+    font-size: 7.5px;
+    padding: 4px 8px;
+    gap: 6px;
+  }
+  .hud-alerts .event-hud {
+    min-width: 156px;
+    padding: 5px 8px;
+  }
+  .hud-alerts .buff-hud {
+    font-size: 6px;
+    padding: 4px 7px;
+  }
+  .hud-alerts .boss-hud {
+    padding: 6px 8px;
+  }
+  .toast-container {
+    top: auto;
+    bottom: calc(272px + var(--safe-bottom));
+    left: 10px;
+    right: 10px;
+    align-items: center;
+  }
+  body:not(.touch-active) .toast-container {
+    bottom: calc(122px + var(--safe-bottom));
+  }
+  .weapon-toast {
+    bottom: calc(64px + var(--safe-bottom));
+  }
+  body.touch-active .weapon-toast {
+    bottom: calc(222px + var(--safe-bottom));
+  }
+  .context-prompt {
+    bottom: calc(72px + var(--safe-bottom));
+  }
+  body.touch-active .context-prompt {
+    bottom: calc(226px + var(--safe-bottom));
+  }
+  /* Fix touch-active weapon-bar vs touch-right/touch-left clearance */
+  body.touch-active .weapon-bar {
+    bottom: calc(174px + var(--safe-bottom));
+  }
+  .save-dot {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+  .relic-mini-row {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 3px;
+  }
+  .relic-dot-chip { height: 20px; font-size: 10px; }
+  #controls-screen .guide-grid { grid-template-columns: 1fr; }
+}
+
+/* ===== Extra Small Phone (<= 375px wide, e.g. 360x640) ===== */
+@media (max-width: 375px) and (orientation: portrait) {
+  .hud-top { gap: 4px; }
+  .hud-vitals { padding: 4px 5px; }
+  .hud-depth { min-width: 58px; padding: 3px 5px; }
+  .depth-value { font-size: 11px; }
+  .biome-label { font-size: 5.5px; max-width: 64px; }
+  .hud-resources { gap: 8px; padding: 3px 8px; font-size: 7.5px; }
+  .icon-btn { width: 31px; height: 31px; font-size: 10px; }
+  .qi-btn { width: 32px; height: 30px; }
+  .hud-alerts { top: calc(140px + var(--safe-top)); }
+  .t-dir { width: 52px; height: 52px; font-size: 15px; }
+  .t-ladder { width: 46px; height: 32px; font-size: 11px; }
+  .t-dash { width: 48px; height: 42px; font-size: 6.5px; }
+  .t-attack { width: 58px; height: 56px; }
+  .t-jump { width: 66px; height: 66px; font-size: 8px; }
+  body.touch-active .weapon-bar { bottom: calc(158px + var(--safe-bottom)); }
+  body.touch-active .weapon-toast { bottom: calc(204px + var(--safe-bottom)); }
+  body.touch-active .context-prompt { bottom: calc(208px + var(--safe-bottom)); }
+  .toast-container { bottom: calc(250px + var(--safe-bottom)); }
+  .weapon-slot { width: 36px; height: 36px; }
+  .menu-panel { padding: 12px; gap: 10px; }
+  .game-title { font-size: 20px; }
+}
+
+/* ===== iPhone Landscape (<= 480px tall) ===== */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hud-alerts {
+    top: calc(48px + var(--safe-top));
+    width: min(420px, calc(100vw - 260px));
+    gap: 3px;
+  }
+  .hud-alerts .tutorial-pill { font-size: 7px; padding: 3px 7px; }
+  .hud-alerts .event-hud { min-width: 136px; padding: 4px 7px; }
+  .hud-alerts .buff-hud { font-size: 6px; padding: 3px 6px; }
+  .hud-alerts .boss-hud { padding: 4px 8px; }
+  .toast-container {
+    top: calc(50px + var(--safe-top));
+    right: max(12px, var(--safe-right));
+    max-width: 240px;
+  }
+  .weapon-toast,
+  body.touch-active .weapon-toast {
+    bottom: calc(96px + var(--safe-bottom));
+    font-size: 7.5px;
+    padding: 3px 8px;
+  }
+  #pause-screen .modal-card {
+    width: min(560px, 94vw);
+    max-height: calc(100dvh - 16px);
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  #pause-screen .stat-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+  }
+  #pause-screen .stat-box { padding: 4px 3px; }
+  #pause-screen .stat-box .s-val { font-size: 9px; }
+  #pause-screen .stat-box .s-lbl { font-size: 6.5px; margin-top: 2px; }
+  #pause-screen .pause-btn-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+  #pause-screen .btn-span-2 { grid-column: span 2; }
+  #pause-screen .relic-mini-row {
+    grid-template-columns: repeat(16, 1fr);
+    gap: 2px;
+  }
+  #pause-screen .relic-dot-chip { height: 18px; font-size: 9px; }
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .biome-banner,
+  .toast,
+  .context-prompt,
+  .save-dot,
+  .qi-btn.low-hp-pulse {
+    animation: none !important;
+  }
+  .meter-fill,
+  .boss-bar-fill,
+  .event-bar-fill {
+    transition: none !important;
+  }
+}

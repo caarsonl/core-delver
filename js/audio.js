@@ -312,6 +312,51 @@ class SoundEngine {
     this.playTone(280, 0.12, 'triangle', 0.1, 210);
     this.playNoise(0.05, 0.06, 1100);
   }
+
+  shellBlock() {
+    this.playTone(1120, 0.06, 'square', 0.06, -180);
+    this.playNoise(0.04, 0.06, 2600);
+  }
+
+  spiderDrop() {
+    this.playTone(520, 0.14, 'sine', 0.06, -240);
+  }
+
+  electricZap() {
+    this.playTone(880, 0.12, 'sawtooth', 0.07, -340);
+    this.playNoise(0.08, 0.08, 2200);
+  }
+
+  overkill() {
+    this.playTone(660, 0.09, 'triangle', 0.1, 220);
+    this.playTone(990, 0.16, 'triangle', 0.11, 260, 0.05);
+  }
+
+  campfire() {
+    this.playTone(523, 0.09, 'sine', 0.05, 110);
+  }
+
+  milestone() {
+    [440, 554, 659, 880].forEach((f, i) => this.playTone(f, 0.16, 'triangle', 0.09, 0, i * 0.055));
+  }
+
+  weaponSwitch() {
+    this.playTone(520, 0.05, 'triangle', 0.06, 140);
+  }
+
+  bubblePop() {
+    this.playTone(460, 0.06, 'sine', 0.06, 360);
+  }
+
+  webHit() {
+    this.playNoise(0.08, 0.08, 720);
+    this.playTone(260, 0.09, 'sine', 0.05, -80);
+  }
+
+  crabSnap() {
+    this.playNoise(0.05, 0.08, 1900);
+    this.playTone(380, 0.05, 'square', 0.06, -160);
+  }
 }
 
 export const sfx = new SoundEngine();

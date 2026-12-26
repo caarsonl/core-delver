@@ -1,4 +1,4 @@
-import { T, TILE, isSolidTile } from './config.js?v=12';
+import { T, TILE, WORLD_COLS, isSolidTile } from './config.js?v=13';
 
 export const EVENT_DEFS = {
   gold_rush: {
@@ -152,7 +152,7 @@ export class EventManager {
   spawnSupplyCrate(game) {
     const p = game.player;
     const offset = (Math.random() > 0.5 ? 1 : -1) * (95 + Math.random() * 85);
-    const x = Math.max(TILE * 5, Math.min(TILE * 79, p.x + offset));
+    const x = Math.max(TILE * 5, Math.min(TILE * (WORLD_COLS - 5), p.x + offset));
     const startY = this.findOpenAirAbove(game, x, p.y - 24, 240);
     this.supplyCrates.push({
       x,
@@ -186,7 +186,7 @@ export class EventManager {
     const p = game.player;
     for (let i = 0; i < count; i++) {
       const off = (i - 1) * 145 + (Math.random() - 0.5) * 40;
-      const gx = Math.max(TILE * 6, Math.min(TILE * 78, p.x + off));
+      const gx = Math.max(TILE * 6, Math.min(TILE * (WORLD_COLS - 6), p.x + off));
       const fy = this.findFloorBelow(game, gx, p.y, 260);
       if (fy === null) continue;
       this.geysers.push({
@@ -329,10 +329,13 @@ export class EventManager {
         p.overdriveTimer = 4.5;
         game.gold += 35;
         let bonusTxt = '';
-        if ((game.potions || 0) < 5) {
+        if ((game.potions || 0) < 6) {
           game.potions = (game.potions || 0) + 1;
           bonusTxt = ' +1 🧪';
-        } else if ((game.bombs || 0) < 8) {
+        } else if ((game.elixirs || 0) < 4) {
+          game.elixirs = (game.elixirs || 0) + 1;
+          bonusTxt = ' +1 ⚗';
+        } else if ((game.bombs || 0) < 10) {
           game.bombs = (game.bombs || 0) + 1;
           bonusTxt = ' +1 🧨';
         }
@@ -364,7 +367,7 @@ export class EventManager {
         }
         p.vy = Math.min(p.vy, -460);
         p.onLadder = false;
-        p.jumpsLeft = 1 + (game.upgrades.boots > 0 ? 1 : 0);
+        p.jumpsLeft = game.getMaxAirJumps ? game.getMaxAirJumps() : (1 + (game.upgrades.boots > 0 ? 1 : 0));
         if (Math.random() < 0.35) {
           game.particles.burst(p.x, p.y + 16, 1, '#ffd05c', 90, 0.25, 3, -120);
         }
