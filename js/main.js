@@ -2,17 +2,17 @@ import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, ENEMY_STATS,
-} from './config.js?v=4';
-import { sfx } from './audio.js?v=4';
-import { loadSprites } from './sprites.js?v=4';
+} from './config.js?v=5';
+import { sfx } from './audio.js?v=5';
+import { loadSprites } from './sprites.js?v=5';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=4';
-import { ParticleSystem } from './particles.js?v=4';
-import { buildWorld } from './level.js?v=4';
-import { InputManager } from './input.js?v=4';
-import { GameRenderer } from './renderer.js?v=4';
+} from './storage.js?v=5';
+import { ParticleSystem } from './particles.js?v=5';
+import { buildWorld } from './level.js?v=5';
+import { InputManager } from './input.js?v=5';
+import { GameRenderer } from './renderer.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 
@@ -859,16 +859,17 @@ class CoreDelverGame {
     p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 14);
     p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 14);
 
-    // Wide forgiving ladder overlap check (center + left/right edges + top-deck peek when pressing Down)
-    const sampleYs = [p.y - p.h / 2 + 4, p.y, p.y + p.h / 2 - 4];
+    // Wide forgiving ladder overlap check (head, mid, lower body, boot soles + top-deck peek when pressing Down)
+    const sampleYs = [p.y - p.h / 2 + 4, p.y, p.y + p.h / 2 - 4, p.y + p.h / 2 + 2];
     if (this.input.down) sampleYs.push(p.y + p.h / 2 + 8);
     const sampleXs = [p.x, p.x - 14, p.x + 14];
     let foundLadderCol = -1;
-    for (let yi = 0; yi < sampleYs.length && foundLadderCol === -1; yi++) {
+    let bodyOnLadder = false;
+    for (let yi = 0; yi < sampleYs.length; yi++) {
       for (let xi = 0; xi < sampleXs.length; xi++) {
         if (this.getTileAt(sampleXs[xi], sampleYs[yi]) === T.LADDER) {
-          foundLadderCol = Math.floor(sampleXs[xi] / TILE);
-          break;
+          if (foundLadderCol === -1) foundLadderCol = Math.floor(sampleXs[xi] / TILE);
+          if (yi < 4) bodyOnLadder = true;
         }
       }
     }
@@ -884,10 +885,16 @@ class CoreDelverGame {
     p.ladderRegrabCd = Math.max(0, (p.ladderRegrabCd || 0) - dt);
     p.ladderSliding = false;
 
-    if (p.nearLadder && p.ladderRegrabCd <= 0 && (this.input.up || this.input.down)) {
+    const wantClimbInput = this.input.up || this.input.down;
+    // Automatically catch the ladder whenever airborne/stepping over it (no free-fall!),
+    // or whenever pressing Up/Down near it.
+    const autoCatchLadder = bodyOnLadder && !p.grounded && p.dashTimer <= 0;
+
+    if (p.nearLadder && p.ladderRegrabCd <= 0 && (wantClimbInput || autoCatchLadder)) {
       if (!p.onLadder) {
         p.onLadder = true;
         p.vy = 0;
+        p.vx = 0;
         p.ladderRungTimer = 0.08;
         this.input.clearJumpBuffer?.();
         sfx.rung();
@@ -929,6 +936,7 @@ class CoreDelverGame {
         p.invuln = Math.max(p.invuln, PHYSICS.dashDur + 0.06);
         p.onLadder = false;
         p.ladderBoostTimer = 0;
+        p.ladderRegrabCd = 0.26;
         if (moveDir !== 0) p.facing = moveDir;
         p.vx = p.facing * PHYSICS.dashSpeed;
         p.vy = 0;

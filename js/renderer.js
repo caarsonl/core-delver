@@ -1,6 +1,6 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, BIOMES, getBiomeAtDepth, yToDepthMeters } from './config.js?v=4';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=4';
-import { buildTileAtlas } from './tileatlas.js?v=4';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, BIOMES, getBiomeAtDepth, yToDepthMeters } from './config.js?v=5';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=5';
+import { buildTileAtlas } from './tileatlas.js?v=5';
 
 export class GameRenderer {
   constructor() {
