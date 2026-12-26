@@ -1,4 +1,4 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=6';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW } from './config.js?v=7';
 
 export function buildWorld() {
   const tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);

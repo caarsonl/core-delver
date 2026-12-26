@@ -1,19 +1,19 @@
 import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
-  UPGRADES, getUpgradeCost, RELICS, ENEMY_STATS,
-} from './config.js?v=6';
-import { sfx } from './audio.js?v=6';
-import { loadSprites } from './sprites.js?v=6';
+  UPGRADES, getUpgradeCost, RELICS, ENEMY_STATS, DIFFICULTIES,
+} from './config.js?v=7';
+import { sfx } from './audio.js?v=7';
+import { loadSprites } from './sprites.js?v=7';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=6';
-import { ParticleSystem } from './particles.js?v=6';
-import { buildWorld } from './level.js?v=6';
-import { InputManager } from './input.js?v=6';
-import { GameRenderer } from './renderer.js?v=6';
-import { EventManager } from './events.js?v=6';
+} from './storage.js?v=7';
+import { ParticleSystem } from './particles.js?v=7';
+import { buildWorld } from './level.js?v=7';
+import { InputManager } from './input.js?v=7';
+import { GameRenderer } from './renderer.js?v=7';
+import { EventManager } from './events.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,6 +30,7 @@ class CoreDelverGame {
     this.prefs = loadPrefs();
     sfx.muted = !!this.prefs.muted;
     this.peacefulMode = !!this.prefs.peacefulMode;
+    this.difficulty = this.prefs.difficulty && DIFFICULTIES[this.prefs.difficulty] ? this.prefs.difficulty : 'hard';
 
     this.mode = 'menu'; // menu | playing | paused | anvil | saves | controls | gameover | victory
     this.prevModalMode = 'menu';
@@ -61,6 +62,7 @@ class CoreDelverGame {
     this.updateMenuButtons();
     this.syncTouchUI();
     this.syncPeacefulUI();
+    this.syncDiffUI();
     this.syncMuteIcon();
 
     loadSprites()
@@ -208,8 +210,16 @@ class CoreDelverGame {
     this.updateHUD();
   }
 
+  getDiffConfig() {
+    return DIFFICULTIES[this.difficulty] || DIFFICULTIES.hard;
+  }
+
   createEnemy(sp) {
     const st = ENEMY_STATS[sp.kind];
+    const diff = this.getDiffConfig();
+    const scaledHp = Math.round(st.hp * diff.hpMult);
+    const scaledDmg = Math.round(st.damage * diff.dmgMult);
+    const scaledSpd = Math.round(st.speed * diff.spdMult);
     return {
       id: sp.id,
       kind: sp.kind,
@@ -225,16 +235,17 @@ class CoreDelverGame {
       vy: 0,
       w: st.w,
       h: st.h,
-      hp: st.hp,
-      maxHp: st.hp,
-      damage: st.damage,
+      hp: scaledHp,
+      maxHp: scaledHp,
+      damage: scaledDmg,
       gold: st.gold,
-      speed: st.speed,
+      speed: scaledSpd,
       fly: st.fly,
       facing: -1,
       state: sp.kind === 'bat' ? 'sleep' : 'patrol',
       stateTimer: 0,
-      attackCd: 1.2 + Math.random() * 1.1,
+      attackCd: (0.9 + Math.random() * 0.9) * diff.cdMult,
+      summonedP3: false,
       animFrame: 0,
       animTimer: 0,
       hitFlash: 0,
@@ -368,6 +379,25 @@ class CoreDelverGame {
       this.syncPeacefulUI();
       this.toast(this.peacefulMode ? '🕊 Peaceful Mode ON (no enemy damage)' : 'Standard Mode ON');
     });
+    const onCycleDiff = () => {
+      this.cycleDifficulty();
+      this.toast(`Difficulty: ${this.getDiffConfig().label}`);
+      if (this.mode !== 'menu') {
+        // Rescale alive enemies immediately when switching mid-run!
+        for (const en of this.enemies) {
+          if (en.dead) continue;
+          const st = ENEMY_STATS[en.kind];
+          const diff = this.getDiffConfig();
+          const ratio = en.hp / en.maxHp;
+          en.maxHp = Math.round(st.hp * diff.hpMult);
+          en.hp = Math.max(1, Math.round(en.maxHp * ratio));
+          en.damage = Math.round(st.damage * diff.dmgMult);
+          en.speed = Math.round(st.speed * diff.spdMult);
+        }
+      }
+    };
+    $('btn-diff-menu')?.addEventListener('click', onCycleDiff);
+    $('btn-diff-pause')?.addEventListener('click', onCycleDiff);
     $('btn-return-surface').addEventListener('click', () => {
       this.respawnAtCheckpoint();
       this.setMode('playing');
@@ -479,6 +509,23 @@ class CoreDelverGame {
     if (chk) chk.checked = !!this.peacefulMode;
     const btn = $('btn-toggle-peaceful-pause');
     if (btn) btn.textContent = `PEACEFUL: ${this.peacefulMode ? 'ON' : 'OFF'}`;
+  }
+
+  cycleDifficulty() {
+    const order = ['normal', 'hard', 'nightmare'];
+    const idx = order.indexOf(this.difficulty);
+    this.difficulty = order[(idx + 1) % order.length];
+    this.prefs.difficulty = this.difficulty;
+    savePrefs(this.prefs);
+    this.syncDiffUI();
+  }
+
+  syncDiffUI() {
+    const label = this.getDiffConfig().label;
+    const menuBtn = $('btn-diff-menu');
+    if (menuBtn) menuBtn.querySelector('span').textContent = `DIFFICULTY: ${label}`;
+    const pauseBtn = $('btn-diff-pause');
+    if (pauseBtn) pauseBtn.textContent = `DIFF: ${label}`;
   }
 
   syncMuteIcon() {
@@ -894,7 +941,7 @@ class CoreDelverGame {
     p.overdriveTimer = Math.max(0, (p.overdriveTimer || 0) - dt);
 
     // Smooth energy regen (faster with battery upgrade!)
-    const regenRate = 24 + (this.upgrades.energy || 0) * 7;
+    const regenRate = 16 + (this.upgrades.energy || 0) * 6;
     p.energy = Math.min(p.maxEnergy, p.energy + regenRate * dt);
 
     // Squash & stretch recovery
@@ -1115,6 +1162,7 @@ class CoreDelverGame {
     // Move & collide vertically
     p.grounded = false;
     const prevBottom = p.y + p.h / 2;
+    const fallSpeed = p.vy;
     p.y += p.vy * dt;
     this.resolveCollisionsY(p, prevBottom);
 
@@ -1123,6 +1171,14 @@ class CoreDelverGame {
       p.scaleY = 0.82;
       sfx.land();
       this.particles.burst(p.x, p.y + p.h / 2, 5, '#c9baa2', 70, 0.22, 3, 220);
+      // Hard-landing fall damage on huge reckless drops (skipped in Peaceful Mode or Overdrive!)
+      if (!this.peacefulMode && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
+        const fDmg = Math.round(((fallSpeed - 700) / 10) * this.getDiffConfig().dmgMult);
+        if (fDmg >= 6) {
+          this.damagePlayer(fDmg, 0, -180);
+          this.particles.text(p.x, p.y - 44, 'HARD FALL!', '#ffb86c', 12, 0.7);
+        }
+      }
     }
 
     // Footsteps & sprint dust puffs
@@ -1142,11 +1198,12 @@ class CoreDelverGame {
     // Hazard checks (Spikes & Lava)
     const centerT = this.getTileAt(p.x, p.y + 10);
     const feetT = this.getTileAt(p.x, p.y + p.h / 2 - 2);
+    const diffMult = this.getDiffConfig().dmgMult;
     if (centerT === T.SPIKE || feetT === T.SPIKE) {
-      this.damagePlayer(14, -p.facing * 220, -340);
+      this.damagePlayer(Math.round(24 * diffMult), -p.facing * 240, -360);
     } else if (centerT === T.LAVA || feetT === T.LAVA) {
-      this.damagePlayer(18, -p.facing * 140, -560);
-      this.particles.burst(p.x, p.y + 12, 12, '#ff7d1c', 180, 0.4, 4, 300);
+      this.damagePlayer(Math.round(30 * diffMult), -p.facing * 160, -580);
+      this.particles.burst(p.x, p.y + 12, 14, '#ff7d1c', 200, 0.4, 4, 300);
     }
 
     // Attack input
@@ -1418,8 +1475,8 @@ class CoreDelverGame {
       for (let i = 0; i < chunks; i++) {
         this.spawnDrop(en.x + (i - 1) * 10, (en.fly ? en.y : en.y - 20), 'gold', Math.ceil(en.gold / chunks));
       }
-      if (Math.random() < 0.28 || en.boss) {
-        this.spawnDrop(en.x, en.fly ? en.y : en.y - 24, 'heart', en.boss ? 100 : 25);
+      if (Math.random() < 0.12 || en.boss) {
+        this.spawnDrop(en.x, en.fly ? en.y : en.y - 24, 'heart', en.boss ? 80 : 20);
       }
 
       if (en.boss) {
@@ -1439,7 +1496,7 @@ class CoreDelverGame {
     const p = this.player;
     if (p.invuln > 0 || (p.overdriveTimer || 0) > 0) return;
     p.hp = Math.max(0, p.hp - amount);
-    p.invuln = 0.95;
+    p.invuln = 0.65;
     p.hitFlash = 0.26;
     p.onLadder = false;
     p.vx = kx;
@@ -1497,39 +1554,40 @@ class CoreDelverGame {
       const dy = p.y - (en.fly ? en.y : en.y - en.h / 2);
       const dist = Math.hypot(dx, dy);
 
+      const cdMult = this.getDiffConfig().cdMult;
       if (en.kind === 'bat') {
         if (en.state === 'sleep') {
           en.animFrame = 0;
-          if (dist < 320) {
+          if (dist < 380) {
             en.state = 'fly';
             en.animFrame = 1;
-            en.stateTimer = 0.25;
+            en.stateTimer = 0.2;
           }
         } else {
           en.facing = dx >= 0 ? 1 : -1;
-          en.animTimer += dt * 10;
+          en.animTimer += dt * 11;
           en.animFrame = 2 + (en.animTimer % 2);
-          if (dist < 420) {
-            const tx = p.x + Math.sin(this.time * 2.5 + en.spawnX) * 50;
-            const ty = p.y - 34 + Math.cos(this.time * 3 + en.spawnY) * 24;
-            en.vx += Math.sign(tx - en.x) * 300 * dt;
-            en.vy += Math.sign(ty - en.y) * 260 * dt;
+          if (dist < 480) {
+            const tx = p.x + Math.sin(this.time * 3.0 + en.spawnX) * 44;
+            const ty = p.y - 30 + Math.cos(this.time * 3.4 + en.spawnY) * 22;
+            en.vx += Math.sign(tx - en.x) * 380 * dt;
+            en.vy += Math.sign(ty - en.y) * 320 * dt;
             const spd = Math.hypot(en.vx, en.vy);
             if (spd > en.speed) {
               en.vx = (en.vx / spd) * en.speed;
               en.vy = (en.vy / spd) * en.speed;
             }
-            if (en.attackCd <= 0 && dist < 290 && dist > 90) {
-              en.attackCd = 2.6;
+            if (en.attackCd <= 0 && dist < 350 && dist > 75) {
+              en.attackCd = 1.75 * cdMult;
               en.animFrame = 4;
               const len = Math.max(1, Math.hypot(dx, dy));
               this.projectiles.push({
                 fromPlayer: false,
                 kind: 'enemy_fire',
                 x: en.x, y: en.y + 4,
-                vx: (dx / len) * 270,
-                vy: (dy / len) * 270,
-                r: 6, dmg: en.damage, life: 2.2,
+                vx: (dx / len) * 340,
+                vy: (dy / len) * 340,
+                r: 6, dmg: en.damage, life: 2.3,
               });
             }
           } else {
@@ -1540,54 +1598,55 @@ class CoreDelverGame {
           en.y += en.vy * dt;
         }
       } else if (en.kind === 'mole') {
-        if (Math.abs(dx) < 280 && Math.abs(dy) < 90) {
+        if (Math.abs(dx) < 350 && Math.abs(dy) < 110) {
           en.facing = dx >= 0 ? 1 : -1;
-          en.vx = en.facing * en.speed * 1.15;
-          en.animTimer += dt * 9;
-          en.animFrame = Math.abs(dx) < 72 ? 2 : 1 + (en.animTimer % 2);
+          const lunge = Math.abs(dx) < 110 ? 1.45 : 1.18;
+          en.vx = en.facing * en.speed * lunge;
+          en.animTimer += dt * 11;
+          en.animFrame = Math.abs(dx) < 85 ? 2 : 1 + (en.animTimer % 2);
         } else {
           if (en.x < en.patrolMin) en.facing = 1;
           if (en.x > en.patrolMax) en.facing = -1;
-          en.vx = en.facing * en.speed * 0.65;
-          en.animTimer += dt * 5;
+          en.vx = en.facing * en.speed * 0.72;
+          en.animTimer += dt * 5.5;
           en.animFrame = (en.animTimer % 2) === 0 ? 0 : 4;
         }
-        en.x = Math.max(en.patrolMin - 24, Math.min(en.patrolMax + 24, en.x + en.vx * dt));
+        en.x = Math.max(en.patrolMin - 36, Math.min(en.patrolMax + 36, en.x + en.vx * dt));
       } else if (en.kind === 'crystal') {
-        if (Math.abs(dx) < 360 && Math.abs(dy) < 130) {
+        if (Math.abs(dx) < 420 && Math.abs(dy) < 150) {
           en.facing = dx >= 0 ? 1 : -1;
           if (en.state === 'slam') {
             en.stateTimer -= dt;
             en.animFrame = 2;
             en.vx = 0;
             if (en.stateTimer <= 0) en.state = 'patrol';
-          } else if (Math.abs(dx) < 140 && en.attackCd <= 0) {
+          } else if (Math.abs(dx) < 190 && en.attackCd <= 0) {
             en.state = 'slam';
-            en.stateTimer = 0.55;
-            en.attackCd = 2.6;
-            this.shake(5);
+            en.stateTimer = 0.45;
+            en.attackCd = 1.85 * cdMult;
+            this.shake(6);
             sfx.bossSlam();
-            this.shockwaves.push({ x: en.x + en.facing * 24, y: en.y, vx: en.facing * 240, h: 32, dmg: en.damage, color: '#55d8ff', life: 0.9 });
-            this.shockwaves.push({ x: en.x - en.facing * 24, y: en.y, vx: -en.facing * 240, h: 32, dmg: en.damage, color: '#55d8ff', life: 0.9 });
+            this.shockwaves.push({ x: en.x + en.facing * 24, y: en.y, vx: en.facing * 320, h: 38, dmg: en.damage, color: '#55d8ff', life: 1.05 });
+            this.shockwaves.push({ x: en.x - en.facing * 24, y: en.y, vx: -en.facing * 320, h: 38, dmg: en.damage, color: '#55d8ff', life: 1.05 });
           } else {
             en.vx = en.facing * en.speed;
-            en.animTimer += dt * 4;
+            en.animTimer += dt * 5;
             en.animFrame = en.hitFlash > 0 ? 3 : Math.floor(en.animTimer) % 2;
           }
         } else {
           if (en.x < en.patrolMin) en.facing = 1;
           if (en.x > en.patrolMax) en.facing = -1;
-          en.vx = en.facing * en.speed * 0.5;
+          en.vx = en.facing * en.speed * 0.58;
           en.animFrame = 0;
         }
         en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * dt));
       } else if (en.kind === 'slime') {
         if (en.x < en.patrolMin) en.facing = 1;
         if (en.x > en.patrolMax) en.facing = -1;
-        if (Math.abs(dx) < 300 && Math.abs(dy) < 120) en.facing = dx >= 0 ? 1 : -1;
-        en.vx = en.facing * en.speed * (Math.abs(dx) < 220 ? 1.1 : 0.65);
+        if (Math.abs(dx) < 360 && Math.abs(dy) < 140) en.facing = dx >= 0 ? 1 : -1;
+        en.vx = en.facing * en.speed * (Math.abs(dx) < 260 ? 1.25 : 0.72);
         en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * dt));
-        en.animTimer += dt * 6;
+        en.animTimer += dt * 7;
         en.animFrame = en.hitFlash > 0 ? 4 : Math.floor(en.animTimer) % 4;
       } else if (en.kind === 'salamander') {
         if (en.state === 'charge') {
@@ -1595,38 +1654,41 @@ class CoreDelverGame {
           en.animFrame = 1;
           if (en.stateTimer <= 0) {
             en.state = 'fire';
-            en.stateTimer = 0.4;
+            en.stateTimer = 0.34;
             en.animFrame = 2;
-            this.projectiles.push({
-              fromPlayer: false,
-              kind: 'enemy_fire',
-              x: en.x + en.facing * 26,
-              y: en.y - 16,
-              vx: en.facing * 310,
-              vy: 0,
-              r: 8, dmg: en.damage, life: 2.0,
-            });
+            // Double-spread fireball attack!
+            for (const vyOff of [-55, 0]) {
+              this.projectiles.push({
+                fromPlayer: false,
+                kind: 'enemy_fire',
+                x: en.x + en.facing * 26,
+                y: en.y - 16,
+                vx: en.facing * 380,
+                vy: vyOff,
+                r: 8, dmg: en.damage, life: 2.1,
+              });
+            }
           }
         } else if (en.state === 'fire') {
           en.stateTimer -= dt;
           if (en.stateTimer <= 0) en.state = 'patrol';
         } else {
-          if (Math.abs(dx) < 380 && Math.abs(dy) < 120) {
+          if (Math.abs(dx) < 430 && Math.abs(dy) < 140) {
             en.facing = dx >= 0 ? 1 : -1;
-            if (en.attackCd <= 0 && Math.abs(dx) > 90) {
+            if (en.attackCd <= 0 && Math.abs(dx) > 85) {
               en.state = 'charge';
-              en.stateTimer = 0.45;
-              en.attackCd = 2.8;
+              en.stateTimer = 0.36;
+              en.attackCd = 1.9 * cdMult;
               en.vx = 0;
             } else {
-              en.vx = en.facing * en.speed * 0.7;
-              en.animTimer += dt * 6;
-              en.animFrame = Math.abs(dx) < 80 ? 3 : 0;
+              en.vx = en.facing * en.speed * 0.85;
+              en.animTimer += dt * 7;
+              en.animFrame = Math.abs(dx) < 85 ? 3 : 0;
             }
           } else {
             if (en.x < en.patrolMin) en.facing = 1;
             if (en.x > en.patrolMax) en.facing = -1;
-            en.vx = en.facing * en.speed * 0.5;
+            en.vx = en.facing * en.speed * 0.58;
             en.animFrame = 0;
           }
           en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * dt));
@@ -1668,6 +1730,7 @@ class CoreDelverGame {
 
   updateBoss(b, dt, dx) {
     const ratio = b.hp / b.maxHp;
+    const diff = this.getDiffConfig();
     b.phase = ratio < 0.33 ? 3 : ratio < 0.66 ? 2 : 1;
 
     if (b.phase >= 2 && !b.summonedP2) {
@@ -1681,26 +1744,39 @@ class CoreDelverGame {
         id: 'boss_slime_2', kind: 'slime', x: b.x + 160, y: b.y, patrolMin: 20 * TILE, patrolMax: 64 * TILE,
       }));
     }
+    if (b.phase >= 3 && !b.summonedP3) {
+      b.summonedP3 = true;
+      this.toast('PHASE III — CORE MELTDOWN!');
+      this.shake(10);
+      this.enemies.push(this.createEnemy({
+        id: 'boss_sal_p3', kind: 'salamander', x: b.x - 120, y: b.y, patrolMin: 20 * TILE, patrolMax: 64 * TILE,
+      }));
+    }
 
     if (b.state === 'windup_slam') {
       b.stateTimer -= dt;
       b.animFrame = 1;
       if (b.stateTimer <= 0) {
         b.state = 'slam';
-        b.stateTimer = 0.52;
+        b.stateTimer = 0.44;
         b.animFrame = 2;
-        this.shake(10);
+        this.shake(11);
         sfx.bossSlam();
-        const spd = b.phase === 3 ? 380 : 290;
-        this.shockwaves.push({ x: b.x - 40, y: b.y, vx: -spd, h: 46, dmg: 22, color: '#ff701c', life: 1.5 });
-        this.shockwaves.push({ x: b.x + 40, y: b.y, vx: spd, h: 46, dmg: 22, color: '#ff701c', life: 1.5 });
-        this.particles.burst(b.x, b.y - 6, 22, '#ffae33', 280, 0.55, 6, 520);
+        const spd = b.phase === 3 ? 440 : 340;
+        const wDmg = Math.round(28 * diff.dmgMult);
+        this.shockwaves.push({ x: b.x - 40, y: b.y, vx: -spd, h: 52, dmg: wDmg, color: '#ff701c', life: 1.6 });
+        this.shockwaves.push({ x: b.x + 40, y: b.y, vx: spd, h: 52, dmg: wDmg, color: '#ff701c', life: 1.6 });
+        if (b.phase >= 2) {
+          this.projectiles.push({ fromPlayer: false, kind: 'enemy_fire', x: b.x, y: b.y - 46, vx: -280, vy: -220, r: 9, dmg: wDmg, life: 2.0 });
+          this.projectiles.push({ fromPlayer: false, kind: 'enemy_fire', x: b.x, y: b.y - 46, vx: 280, vy: -220, r: 9, dmg: wDmg, life: 2.0 });
+        }
+        this.particles.burst(b.x, b.y - 6, 26, '#ffae33', 300, 0.55, 6, 520);
       }
     } else if (b.state === 'slam') {
       b.stateTimer -= dt;
       if (b.stateTimer <= 0) {
         b.state = 'patrol';
-        b.attackCd = b.phase === 3 ? 1.55 : 2.35;
+        b.attackCd = (b.phase === 3 ? 1.1 : 1.65) * diff.cdMult;
       }
     } else if (b.state === 'windup_beam') {
       b.stateTimer -= dt;
@@ -1708,11 +1784,11 @@ class CoreDelverGame {
       b.facing = dx >= 0 ? 1 : -1;
       if (b.stateTimer <= 0) {
         b.state = 'beam';
-        b.stateTimer = 0.72;
+        b.stateTimer = 0.78;
         b.animFrame = 3;
         sfx.bossBeam();
-        this.shake(6);
-        this.bossBeam = { active: true, x: b.x + b.facing * 26, y: b.y - 54, dir: b.facing, len: 680 };
+        this.shake(7);
+        this.bossBeam = { active: true, x: b.x + b.facing * 26, y: b.y - 54, dir: b.facing, len: 740 };
       }
     } else if (b.state === 'beam') {
       b.stateTimer -= dt;
@@ -1721,27 +1797,27 @@ class CoreDelverGame {
         const x0 = this.bossBeam.dir > 0 ? this.bossBeam.x : this.bossBeam.x - this.bossBeam.len;
         const x1 = x0 + this.bossBeam.len;
         if (!this.peacefulMode && p.x >= x0 && p.x <= x1 && Math.abs(p.y - this.bossBeam.y) < 34) {
-          this.damagePlayer(22, this.bossBeam.dir * 320, -260);
+          this.damagePlayer(Math.round(30 * diff.dmgMult), this.bossBeam.dir * 340, -280);
         }
       }
       if (b.stateTimer <= 0) {
         this.bossBeam = null;
         b.state = 'patrol';
-        b.attackCd = b.phase === 3 ? 1.45 : 2.25;
+        b.attackCd = (b.phase === 3 ? 1.05 : 1.6) * diff.cdMult;
       }
     } else {
       b.facing = dx >= 0 ? 1 : -1;
       b.animFrame = b.hitFlash > 0 ? 4 : 0;
-      if (Math.abs(dx) > 130) {
-        b.x = Math.max(b.patrolMin, Math.min(b.patrolMax, b.x + b.facing * b.speed * (b.phase === 3 ? 1.3 : 0.95) * dt));
+      if (Math.abs(dx) > 120) {
+        b.x = Math.max(b.patrolMin, Math.min(b.patrolMax, b.x + b.facing * b.speed * (b.phase === 3 ? 1.38 : 1.05) * dt));
       }
       if (b.attackCd <= 0) {
-        if (Math.random() < (b.phase >= 2 ? 0.52 : 0.35)) {
+        if (Math.random() < (b.phase >= 2 ? 0.54 : 0.4)) {
           b.state = 'windup_beam';
-          b.stateTimer = b.phase === 3 ? 0.58 : 0.78;
+          b.stateTimer = b.phase === 3 ? 0.48 : 0.64;
         } else {
           b.state = 'windup_slam';
-          b.stateTimer = b.phase === 3 ? 0.45 : 0.65;
+          b.stateTimer = b.phase === 3 ? 0.38 : 0.52;
         }
       }
     }
@@ -1951,13 +2027,17 @@ class CoreDelverGame {
     for (const cp of this.world.checkpoints) {
       if (Math.hypot(p.x - cp.x, p.y - (cp.y - 24)) < 54) {
         if (!cp.active || this.checkpointId !== cp.id) {
+          const isNew = !cp.active;
           cp.active = true;
           this.checkpointId = cp.id;
           if (!this.activatedCheckpoints.includes(cp.id)) this.activatedCheckpoints.push(cp.id);
-          p.hp = p.maxHp;
+          if (isNew) {
+            const healAmt = Math.round(p.maxHp * 0.5);
+            p.hp = Math.min(p.maxHp, p.hp + healAmt);
+          }
           sfx.checkpoint();
           this.particles.ring(cp.x, cp.y - 50, '#ffe694', 56, 0.45, 3);
-          this.autoSave(`✓ Checkpoint: ${cp.label} (Saved & Healed!)`);
+          this.autoSave(isNew ? `✓ Checkpoint: ${cp.label} (Saved & +50% HP)` : `✓ Checkpoint: ${cp.label} (Saved)`);
         }
       }
     }

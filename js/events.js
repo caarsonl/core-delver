@@ -1,4 +1,4 @@
-import { T, TILE, isSolidTile } from './config.js?v=6';
+import { T, TILE, isSolidTile } from './config.js?v=7';
 
 export const EVENT_DEFS = {
   gold_rush: {
@@ -231,34 +231,37 @@ export class EventManager {
         game.spawnDrop(gx, gy, isGem ? 'gem' : 'gold', isGem ? 35 : 15);
         game.particles.burst(gx, gy, 4, isGem ? '#6eeeff' : '#ffe078', 80, 0.35, 3, 60);
       } else if (this.active.id === 'cave_tremor' && this.active.tickTimer <= 0) {
-        this.active.tickTimer = 1.15;
-        const bx = p.x + (Math.random() - 0.5) * 360;
-        const by = this.findOpenAirAbove(game, bx, p.y - 20, 210);
-        this.boulders.push({
-          x: bx,
-          y: by,
-          warnTimer: 0.9,
-          vy: 0,
-          r: 15,
-          falling: false,
-          broken: false,
-        });
-        game.shake(2.5);
+        this.active.tickTimer = 0.92;
+        const dropCount = game.difficulty === 'nightmare' ? 3 : 2;
+        for (let k = 0; k < dropCount; k++) {
+          const bx = p.x + (Math.random() - 0.5) * 340;
+          const by = this.findOpenAirAbove(game, bx, p.y - 20, 210);
+          this.boulders.push({
+            x: bx,
+            y: by,
+            warnTimer: 0.68,
+            vy: 0,
+            r: 15,
+            falling: false,
+            broken: false,
+          });
+        }
+        game.shake(3.5);
       } else if (this.active.id === 'crystal_bloom') {
-        p.hp = Math.min(p.maxHp, p.hp + 3.2 * dt);
-        p.energy = Math.min(p.maxEnergy, p.energy + 28 * dt);
+        p.hp = Math.min(p.maxHp, p.hp + 1.5 * dt);
+        p.energy = Math.min(p.maxEnergy, p.energy + 18 * dt);
         if (this.active.tickTimer <= 0) {
           this.active.tickTimer = 0.9;
           this.spawnFireflies(game, 5);
         }
       } else if (this.active.id === 'magma_geyser' && this.active.tickTimer <= 0) {
-        this.active.tickTimer = 3.2;
-        this.spawnGeysers(game, 2);
+        this.active.tickTimer = 2.6;
+        this.spawnGeysers(game, 3);
       } else if (this.active.id === 'core_pulse') {
-        p.energy = Math.min(p.maxEnergy, p.energy + 34 * dt);
+        p.energy = Math.min(p.maxEnergy, p.energy + 24 * dt);
         if (this.active.tickTimer <= 0) {
-          this.active.tickTimer = 2.6;
-          game.shake(5);
+          this.active.tickTimer = 2.4;
+          game.shake(5.5);
           this.pulseRings.push({ x: p.x, y: p.y, r: 16, maxR: 540, life: 1.3, maxLife: 1.3 });
         }
       }
@@ -276,13 +279,13 @@ export class EventManager {
         if (b.warnTimer <= 0) b.falling = true;
         continue;
       }
-      b.vy = Math.min(520, b.vy + 760 * dt);
+      b.vy = Math.min(640, b.vy + 940 * dt);
       b.y += b.vy * dt;
 
       // Player attack smashes falling rock for bonus gold!
       if (p.attackSwingTimer > 0 && Math.hypot(p.x + p.facing * 28 - b.x, p.y - b.y) < 48) {
         game.particles.burst(b.x, b.y, 10, '#c89b6e', 190, 0.4, 4, 420);
-        game.spawnDrop(b.x, b.y, 'gold', 15);
+        game.spawnDrop(b.x, b.y, 'gold', 20);
         game.sfx.rockBreak();
         this.boulders.splice(i, 1);
         continue;
@@ -290,7 +293,8 @@ export class EventManager {
 
       // Hit player (ignored in peaceful mode or overdrive!)
       if (!game.peacefulMode && (p.overdriveTimer || 0) <= 0 && Math.hypot(p.x - b.x, p.y - b.y) < 26) {
-        game.damagePlayer(12, p.x >= b.x ? 180 : -180, -240);
+        const dmg = Math.round(22 * game.getDiffConfig().dmgMult);
+        game.damagePlayer(dmg, p.x >= b.x ? 220 : -220, -280);
         game.particles.burst(b.x, b.y, 9, '#a68262', 160, 0.35, 4, 420);
         this.boulders.splice(i, 1);
         continue;
@@ -324,13 +328,13 @@ export class EventManager {
       }
       if (Math.hypot(p.x - s.x, p.y - s.y) < 42) {
         s.opened = true;
-        p.hp = Math.min(p.maxHp, p.hp + 40);
-        p.overdriveTimer = 8.0;
-        game.gold += 50;
+        p.hp = Math.min(p.maxHp, p.hp + 25);
+        p.overdriveTimer = 4.5;
+        game.gold += 35;
         game.sfx.supplyOpen();
         game.particles.burst(s.x, s.y, 20, '#73e08f', 210, 0.6, 5, 220);
         game.particles.ring(s.x, s.y, '#ffe675', 62, 0.45, 4);
-        game.toast('📦 SUPPLY DROP: +40 HP, +50g & OVERDRIVE!');
+        game.toast('📦 SUPPLY DROP: +25 HP, +35g & 4.5s OVERDRIVE!');
         this.supplyCrates.splice(i, 1);
       }
     }
@@ -348,8 +352,11 @@ export class EventManager {
         this.geysers.splice(i, 1);
         continue;
       }
-      // Player can RIDE the warm geyser updraft sky-high!
+      // Upper thermal updraft boosts you sky-high; lower molten core scorches if you linger inside!
       if (Math.abs(p.x - g.x) < 28 && p.y <= g.floorY && p.y >= g.floorY - g.height) {
+        if (!game.peacefulMode && p.y > g.floorY - 62) {
+          game.damagePlayer(Math.round(16 * game.getDiffConfig().dmgMult), p.x >= g.x ? 180 : -180, -480);
+        }
         p.vy = Math.min(p.vy, -460);
         p.onLadder = false;
         p.jumpsLeft = 1 + (game.upgrades.boots > 0 ? 1 : 0);
