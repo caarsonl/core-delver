@@ -2121,3 +2121,19 @@ body.touch-active .weapon-toast {
     transition: none !important;
   }
 }
+
+/* Clean unobstructed Abyssal Radar Map mode */
+body.map-open #weapon-bar,
+body.map-open #weapon-toast,
+body.map-open #touch-controls,
+body.map-open #hud-alerts,
+body.map-open #quest-pill,
+body.map-open #context-prompt,
+body.map-open #biome-banner {
+  display: none !important;
+}
+.qi-btn.active {
+  border-color: var(--accent-amber) !important;
+  background: #423319 !important;
+  box-shadow: 0 0 0 2px #0a0b0f, inset 0 1px 0 rgba(255, 224, 130, 0.45);
+}

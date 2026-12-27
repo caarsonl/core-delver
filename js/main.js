@@ -2,20 +2,20 @@ import {
   T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, DIFFICULTIES,
-} from './config.js?v=13';
-import { sfx } from './audio.js?v=13';
-import { music } from './music.js?v=13';
-import { loadSprites } from './sprites.js?v=13';
+} from './config.js?v=14';
+import { sfx } from './audio.js?v=14';
+import { music } from './music.js?v=14';
+import { loadSprites } from './sprites.js?v=14';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=13';
-import { ParticleSystem } from './particles.js?v=13';
-import { buildWorld } from './level.js?v=13';
-import { InputManager } from './input.js?v=13';
-import { GameRenderer } from './renderer.js?v=13';
-import { EventManager } from './events.js?v=13';
-import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=13';
+} from './storage.js?v=14';
+import { ParticleSystem } from './particles.js?v=14';
+import { buildWorld } from './level.js?v=14';
+import { InputManager } from './input.js?v=14';
+import { GameRenderer } from './renderer.js?v=14';
+import { EventManager } from './events.js?v=14';
+import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 
@@ -153,6 +153,8 @@ class CoreDelverGame {
     this.victoryPending = false;
     this.victoryTimer = 0;
     this.showMap = false;
+    document.body.classList.remove('map-open');
+    $('qi-map')?.classList.remove('active');
     this.levelUpFlash = 0;
 
     this.brokenTilesSet = new Set(saveData.brokenTiles || []);
@@ -478,9 +480,7 @@ class CoreDelverGame {
     // Tap canvas while Mini-Map is open to dismiss effortlessly on Phone/iPad!
     this.canvas.addEventListener('pointerdown', () => {
       if (this.showMap && this.mode === 'playing') {
-        this.showMap = false;
-        this.updateTutorialUI();
-        this.updateQuestHUD();
+        this.setMapOpen(false);
         sfx.rockClink();
       }
     });
@@ -561,13 +561,7 @@ class CoreDelverGame {
     $('qi-map')?.addEventListener('click', () => {
       sfx.unlock();
       if (this.mode === 'playing') {
-        this.showMap = !this.showMap;
-        if (this.showMap) {
-          $('biome-banner')?.classList.add('hidden');
-          this.advanceTutorial('map');
-        }
-        this.updateTutorialUI();
-        this.updateQuestHUD();
+        this.setMapOpen(!this.showMap);
         sfx.rockClink();
       }
     });
@@ -827,6 +821,9 @@ class CoreDelverGame {
     show('warp-screen', newMode === 'warp');
     show('codex-screen', newMode === 'codex');
     if (newMode !== 'playing') {
+      this.showMap = false;
+      document.body.classList.remove('map-open');
+      $('qi-map')?.classList.remove('active');
       $('biome-banner')?.classList.add('hidden');
       $('weapon-toast')?.classList.add('hidden');
     }
@@ -837,6 +834,19 @@ class CoreDelverGame {
     } else if (newMode !== 'playing') {
       music.setBiome(this.currentBiomeId, false);
     }
+  }
+
+  setMapOpen(open) {
+    this.showMap = !!open;
+    document.body.classList.toggle('map-open', this.showMap);
+    $('qi-map')?.classList.toggle('active', this.showMap);
+    if (this.showMap) {
+      $('biome-banner')?.classList.add('hidden');
+      $('weapon-toast')?.classList.add('hidden');
+      this.advanceTutorial('map');
+    }
+    this.updateTutorialUI();
+    this.updateQuestHUD();
   }
 
   syncTouchUI() {
@@ -1326,22 +1336,14 @@ class CoreDelverGame {
 
     if (this.input.consumePause()) {
       if (this.showMap) {
-        this.showMap = false;
-        this.updateTutorialUI();
-        this.updateQuestHUD();
+        this.setMapOpen(false);
       } else {
         this.openPause();
       }
       return;
     }
     if (this.input.consumeMap()) {
-      this.showMap = !this.showMap;
-      if (this.showMap) {
-        $('biome-banner')?.classList.add('hidden');
-        this.advanceTutorial('map');
-      }
-      this.updateTutorialUI();
-      this.updateQuestHUD();
+      this.setMapOpen(!this.showMap);
       sfx.rockClink();
     }
     if (this.input.consumeCodex()) {

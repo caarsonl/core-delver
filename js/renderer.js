@@ -1,8 +1,8 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=13';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=13';
-import { buildTileAtlas } from './tileatlas.js?v=13';
-import { NPCS } from './data2.js?v=13';
-import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=13';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=14';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=14';
+import { buildTileAtlas } from './tileatlas.js?v=14';
+import { NPCS } from './data2.js?v=14';
+import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=14';
 
 export class GameRenderer {
   constructor() {
@@ -1827,13 +1827,42 @@ export class GameRenderer {
   }
 
   drawMiniMap(ctx, w, h, world, game, time) {
-    const isShort = h < 480;
-    const mh = isShort
-      ? Math.max(145, h - 148)
-      : Math.min(460, Math.max(190, h - (w < 600 ? 310 : 250)));
-    const mw = Math.min(360, Math.max(170, Math.round(mh * 0.62)), w - 44);
-    const ox = Math.round((w - mw) / 2);
-    const oy = Math.round((h - mh) / 2) + (isShort ? 4 : (w < 600 ? 12 : -4));
+    // Measure actual live DOM chrome so the Radar never overlaps on real iPhones (Dynamic Island / Home bar), iPads, or Desktop!
+    let safeTop = 18;
+    let safeBottom = h - 18;
+    let safeLeft = 18;
+    let safeRight = w - 18;
+
+    const pad = 12;
+    const measureRect = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el || el.classList.contains('hidden')) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return null;
+      return r;
+    };
+
+    for (const sel of ['.hud-top', '#quick-item-bar', '#weapon-bar', '#hud-alerts', '#quest-pill']) {
+      const r = measureRect(sel);
+      if (!r) continue;
+      const isTopBand = r.bottom <= h * 0.5;
+      const isBotBand = r.top >= h * 0.5;
+      if (isTopBand) safeTop = Math.max(safeTop, r.bottom + pad);
+      if (isBotBand) safeBottom = Math.min(safeBottom, r.top - pad);
+    }
+
+    const frameHead = 28;
+    const frameFoot = 26;
+    const frameSide = 12;
+    const availH = Math.max(120, (safeBottom - safeTop) - frameHead - frameFoot);
+    const availW = Math.max(140, (safeRight - safeLeft) - frameSide * 2);
+
+    // Keep crisp readable map proportions while fitting strictly inside the safe zone
+    const maxMapW = Math.min(availW, Math.round(availH * 0.68), 420);
+    const mh = Math.min(availH, Math.round(maxMapW / 0.52), 560);
+    const mw = Math.min(maxMapW, Math.max(140, Math.round(mh * 0.58)));
+    const ox = Math.round((safeLeft + safeRight - mw) / 2);
+    const oy = Math.round(safeTop + frameHead + (availH - mh) / 2);
     const cw = mw / WORLD_COLS;
     const ch = mh / WORLD_ROWS;
 
@@ -1841,16 +1870,22 @@ export class GameRenderer {
     ctx.fillStyle = 'rgba(8, 10, 16, 0.90)';
     ctx.fillRect(0, 0, w, h);
 
+    const fx = ox - frameSide;
+    const fy = oy - frameHead;
+    const fw = mw + frameSide * 2;
+    const fh = mh + frameHead + frameFoot;
+
     ctx.fillStyle = '#12151f';
-    ctx.fillRect(ox - 10, oy - 28, mw + 20, mh + 52);
+    ctx.fillRect(fx, fy, fw, fh);
     ctx.strokeStyle = '#f2b244';
     ctx.lineWidth = 3;
-    ctx.strokeRect(ox - 10, oy - 28, mw + 20, mh + 52);
+    ctx.strokeRect(fx, fy, fw, fh);
 
-    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.font = `${fw < 200 ? 6 : fw < 260 ? 7 : 8}px "Press Start 2P", monospace`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe078';
-    ctx.fillText(w < 420 ? 'RADAR 6,371m (TAP)' : 'ABYSSAL RADAR 6,371m [M]', ox + mw / 2, oy - 10);
+    const titleTxt = fw < 190 ? 'RADAR 6,371m' : fw < 260 ? 'RADAR 6,371m (TAP)' : 'ABYSSAL RADAR 6,371m [M]';
+    ctx.fillText(titleTxt, ox + mw / 2, oy - 10, fw - 12);
 
     for (let r = 0; r < WORLD_ROWS; r++) {
       for (let c = 0; c < WORLD_COLS; c++) {
@@ -1896,7 +1931,7 @@ export class GameRenderer {
 
     ctx.font = '5.5px "Press Start 2P", monospace';
     ctx.fillStyle = '#bdb3a2';
-    ctx.fillText('● YOU  ■ WARP  ◆ SIGIL  ★ RELIC', ox + mw / 2, oy + mh + 15);
+    ctx.fillText(mw < 220 ? '●YOU ■WARP ◆SIG ★REL' : '● YOU  ■ WARP  ◆ SIGIL  ★ RELIC', ox + mw / 2, oy + mh + 16);
     ctx.restore();
   }
 
