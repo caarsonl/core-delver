@@ -1,4 +1,4 @@
-import { T, TILE, WORLD_COLS, isSolidTile } from './config.js?v=15';
+import { T, TILE, WORLD_COLS, isSolidTile } from './config.js?v=16';
 
 export const EVENT_DEFS = {
   gold_rush: {
@@ -72,6 +72,10 @@ export class EventManager {
       crystal: 'crystal_bloom',
       catacombs: 'meteor_shower',
       mantle: 'magma_geyser',
+      outer_core: 'magma_geyser',
+      dynamo: 'core_pulse',
+      citadel: 'meteor_shower',
+      temporal: 'crystal_bloom',
       core: 'core_pulse',
     };
     const ev = map[biomeId];
@@ -86,6 +90,10 @@ export class EventManager {
     else if (biomeId === 'crystal') pool = ['crystal_bloom', 'meteor_shower', 'gold_rush', 'cave_tremor'];
     else if (biomeId === 'catacombs') pool = ['meteor_shower', 'cave_tremor', 'supply_drop', 'gold_rush'];
     else if (biomeId === 'mantle') pool = ['magma_geyser', 'cave_tremor', 'meteor_shower', 'supply_drop'];
+    else if (biomeId === 'outer_core') pool = ['magma_geyser', 'gold_rush', 'meteor_shower', 'cave_tremor'];
+    else if (biomeId === 'dynamo') pool = ['core_pulse', 'crystal_bloom', 'meteor_shower', 'supply_drop'];
+    else if (biomeId === 'citadel') pool = ['meteor_shower', 'cave_tremor', 'magma_geyser', 'supply_drop'];
+    else if (biomeId === 'temporal') pool = ['core_pulse', 'crystal_bloom', 'spore_surge', 'meteor_shower'];
     else if (biomeId === 'core') pool = ['core_pulse', 'supply_drop', 'magma_geyser', 'meteor_shower'];
     const filtered = pool.filter((id) => id !== this.lastEventId);
     const list = filtered.length ? filtered : pool;

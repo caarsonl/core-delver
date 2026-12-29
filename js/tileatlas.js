@@ -1,4 +1,4 @@
-import { T } from './config.js?v=15';
+import { T } from './config.js?v=16';
 
 // Handcrafted 24x24 native pixel-art tiles (drawn with imageSmoothingEnabled=false at 48x48 = crisp 2x classic pixels!)
 const P = 24;
@@ -546,6 +546,73 @@ function buildLockedDoor(frame = 0) {
   return c;
 }
 
+function buildIronRock(v = 0) {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(911 + v * 37);
+  px(ctx, 0, 0, P, P, v === 0 ? '#362118' : '#2e1b13');
+  drawSpeckle(ctx, r, 24, '#4d2d1e', 2);
+  drawSpeckle(ctx, r, 16, '#1f110c', 2);
+  px(ctx, 0, 0, P, 1, '#6e4028');
+  px(ctx, 0, P - 1, P, 1, '#140a07');
+  // Glowing molten iron fissure
+  px(ctx, v === 0 ? 4 : 10, 8, 10, 2, '#ff7b29');
+  px(ctx, v === 0 ? 6 : 12, 8, 5, 1, '#ffd06b');
+  px(ctx, v === 0 ? 12 : 4, 17, 8, 2, '#c94f1c');
+  return c;
+}
+
+function buildDynamoRock(v = 0) {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(941 + v * 41);
+  px(ctx, 0, 0, P, P, v === 0 ? '#182c3b' : '#152633');
+  drawSpeckle(ctx, r, 20, '#224157', 2);
+  drawSpeckle(ctx, r, 14, '#0f1c26', 2);
+  px(ctx, 0, 0, P, 1, '#396885');
+  px(ctx, 0, P - 1, P, 1, '#091117');
+  // Magnetic coil strips
+  px(ctx, 2, 6, P - 4, 2, '#2d5873');
+  px(ctx, v === 0 ? 5 : 13, 6, 6, 2, '#4ce8ff');
+  px(ctx, 2, 16, P - 4, 2, '#2d5873');
+  px(ctx, v === 0 ? 14 : 6, 16, 5, 2, '#f7d45e');
+  return c;
+}
+
+function buildCitadelBrick() {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(977);
+  px(ctx, 0, 0, P, P, '#261414');
+  // Heavy fortress masonry courses
+  px(ctx, 1, 1, 10, 10, '#472523');
+  px(ctx, 12, 1, 11, 10, '#522c28');
+  px(ctx, 1, 12, 5, 11, '#4f2926');
+  px(ctx, 7, 12, 11, 11, '#422220');
+  px(ctx, 19, 12, 4, 11, '#522c28');
+  drawSpeckle(ctx, r, 16, '#693731', 1);
+  px(ctx, 1, 1, 10, 1, '#7a423a');
+  px(ctx, 12, 1, 11, 1, '#7a423a');
+  px(ctx, 7, 12, 11, 1, '#7a423a');
+  // Forged iron corner rivets
+  px(ctx, 2, 2, 2, 2, '#d49a4c');
+  px(ctx, 19, 13, 2, 2, '#d49a4c');
+  return c;
+}
+
+function buildTemporalRock(v = 0) {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(997 + v * 53);
+  px(ctx, 0, 0, P, P, v === 0 ? '#1f1436' : '#1b1130');
+  drawSpeckle(ctx, r, 22, '#2f1e52', 2);
+  drawSpeckle(ctx, r, 16, '#120a21', 2);
+  px(ctx, 0, 0, P, 1, '#4f3585');
+  px(ctx, 0, P - 1, P, 1, '#0b0614');
+  // Tiny starlight flecks
+  px(ctx, v === 0 ? 5 : 9, 5, 2, 2, '#c89eff');
+  px(ctx, v === 0 ? 17 : 15, 10, 2, 2, '#8ef5ff');
+  px(ctx, v === 0 ? 11 : 4, 18, 2, 2, '#ffe899');
+  px(ctx, v === 0 ? 18 : 6, 17, 1, 1, '#ffffff');
+  return c;
+}
+
 export function buildTileAtlas() {
   return {
     [T.DIRT]: [buildDirt(0), buildDirt(1)],
@@ -559,6 +626,10 @@ export function buildTileAtlas() {
     [T.LIMESTONE]: [buildLimestone(0), buildLimestone(1)],
     [T.FUNGAL_ROCK]: [buildFungalRock(0), buildFungalRock(1)],
     [T.CATACOMB_BRICK]: [buildCatacombBrick()],
+    [T.IRON_ROCK]: [buildIronRock(0), buildIronRock(1)],
+    [T.DYNAMO_ROCK]: [buildDynamoRock(0), buildDynamoRock(1)],
+    [T.CITADEL_BRICK]: [buildCitadelBrick()],
+    [T.TEMPORAL_ROCK]: [buildTemporalRock(0), buildTemporalRock(1)],
     [T.BREAK_DIRT]: [buildBreakDirt()],
     [T.BREAK_ROCK]: [buildBreakRock()],
     [T.COPPER_ORE]: [buildCopperOre()],

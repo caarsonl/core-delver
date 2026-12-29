@@ -9,21 +9,21 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no, date=no, address=no, email=no" />
   <meta name="theme-color" content="#131722" />
-  <meta name="description" content="Core Delver 6.0 — Massive 148x560 underground expansion with 6 new dungeon floors, 12 secret rooms, wind vents, conveyor belts, rune portals, pressure-plate doors & healing springs." />
-  <title>Core Delver 6.0</title>
+  <meta name="description" content="Core Delver 7.0 — 15,000m Deep Core Odyssey (108x920) with 12 biomes, low-gravity magnetic &amp; temporal rifts, 20 relics, 14 lore tablets, dungeon vaults &amp; zoomed radar." />
+  <title>Core Delver 7.0</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/styles.css?v=15" />
+  <link rel="stylesheet" href="css/styles.css?v=16" />
 </head>
 <body>
   <div id="game-shell">
     <canvas id="game-canvas" aria-label="Core Delver Game Canvas"></canvas>
 
-    <!-- IN-GAME HUD (5.0 Zero-Overlap Adaptive Layout) -->
+    <!-- IN-GAME HUD (7.0 Zero-Overlap Adaptive Layout) -->
     <div id="hud" class="hud hidden" aria-live="polite">
       <div class="hud-top">
         <!-- Left: Vitals, Energy & XP -->
@@ -67,13 +67,13 @@
               <span class="res-dot gem-dot"></span>
               <span id="hud-gems">0</span>
             </div>
-            <div class="res-item" title="Ancient Sigils (Break Core Seal at 5,800m)">
+            <div class="res-item" title="Ancient Sigils (Break Core Seal at 13,600m)">
               <span class="res-dot sigil-dot"></span>
               <span id="hud-sigils">0/4</span>
             </div>
             <div class="res-item" title="Ancient Relics">
               <span class="res-dot relic-dot"></span>
-              <span id="hud-relics">0/16</span>
+              <span id="hud-relics">0/20</span>
             </div>
           </div>
           <div class="hud-actions">
@@ -112,7 +112,7 @@
           </div>
         </div>
 
-        <!-- Overdrive / Haste / Combo / Web Buff Pill -->
+        <!-- Overdrive / Haste / Combo / Web / Low-G Buff Pill -->
         <div id="buff-hud" class="buff-hud hidden">⚡ OVERDRIVE</div>
       </div>
 
@@ -186,7 +186,7 @@
       </div>
     </div>
 
-    <!-- MAIN MENU OVERLAY (6.0 Clean & Simple) -->
+    <!-- MAIN MENU OVERLAY (7.0 Deep Core Odyssey) -->
     <div id="menu-screen" class="overlay menu-overlay">
       <div class="menu-panel">
         <div class="menu-hero">
@@ -194,9 +194,9 @@
             <img src="assets/sprites/player_portrait.png" alt="Core Delver Explorer" class="hero-portrait" draggable="false" />
           </div>
           <div class="hero-titles">
-            <p class="eyebrow">v6.0 • WORLD EXPANSION</p>
+            <p class="eyebrow">v7.0 • 15,000m DEEP</p>
             <h1 class="game-title">CORE DELVER</h1>
-            <p class="subtitle">Expanded 148×560 world • 6 dungeons &amp; 12 secrets!</p>
+            <p class="subtitle">108×920 • 12 biomes • 15,000m Core Odyssey!</p>
           </div>
         </div>
 
@@ -233,7 +233,7 @@
             </label>
           </div>
           <span id="gp-badge" class="gp-badge hidden">🎮 Controller</span>
-          <span class="version-tag">v6.0 • 148×560</span>
+          <span class="version-tag">v7.0 • 15,000m</span>
         </div>
       </div>
     </div>
@@ -242,11 +242,11 @@
     <div id="intro-screen" class="overlay modal-overlay hidden">
       <div class="modal-card intro-card">
         <p class="eyebrow">SURFACE CAMP BRIEFING</p>
-        <h2 class="intro-title">ABYSSAL EXPEDITION</h2>
+        <h2 class="intro-title">15,000m CORE ODYSSEY</h2>
         <div class="intro-story">
-          <p>The underground map has massively expanded to <strong>148×560 tiles</strong>! Explore <strong>8 strata</strong>, <strong>6 new Dungeon Floors</strong>, and <strong>12 Secret Rooms &amp; Express Shortcuts</strong> hiding rich treasure vaults.</p>
-          <p>Ride <strong>Updraft Vents</strong>, race across <strong>Conveyor Belts</strong>, unlock <strong>Pressure-Plate Rune Doors</strong>, heal at <strong>Crystal Springs</strong>, and warp through linked <strong>Rune Portals</strong>!</p>
-          <p class="intro-tip">Collect <strong>4 Ancient Sigils</strong> (via Mini-Bosses OR secret side shrines for 0-kill runs!) to break the Core Seal at 5,800m.</p>
+          <p>The shaft keeps a crisp <strong>108-tile width</strong> while plunging an epic <strong>920 rows (15,000m deep)</strong> through <strong>12 distinct biomes</strong> — adding the <strong>Outer Core Sea</strong>, <strong>Dynamo Rift</strong>, <strong>Cinder Citadel</strong> &amp; <strong>Temporal Abyss</strong>!</p>
+          <p>Float through <strong>Low-Gravity Rifts</strong> (52% gravity!), ride <strong>Updraft Vents</strong>, unlock <strong>Pressure-Plate Rune Doors</strong>, heal at <strong>Crystal Springs</strong>, and warp through linked <strong>Rune Portals</strong>!</p>
+          <p class="intro-tip">Collect <strong>4 Ancient Sigils</strong> (via Mini-Bosses OR secret side shrines for 0-kill runs!) to break the Core Seal at 13,600m.</p>
         </div>
         <div class="modal-buttons single-row">
           <button id="btn-intro-start" class="btn btn-primary" type="button">BEGIN DESCENT ▶</button>
@@ -318,7 +318,7 @@
         <div class="relic-showcase pause-relic-compact">
           <div class="section-label-row">
             <span class="section-label">RELICS</span>
-            <span id="pause-relic-count" class="relic-count-pill">0/16</span>
+            <span id="pause-relic-count" class="relic-count-pill">0/20</span>
           </div>
           <div id="pause-relics" class="relic-mini-row"></div>
         </div>
@@ -412,8 +412,8 @@
               <li><kbd>F</kbd> / <kbd>Enter</kbd> <span>NPC / Lore / Forge / Warp</span></li>
               <li><kbd>P</kbd> / <kbd>Esc</kbd> <span>Pause &amp; Settings</span></li>
             </ul>
-            <h3 class="strata-heading">8 STRATA (0m → 6,371m)</h3>
-            <p class="strata-note">Surface (0m) → Caverns (400m) → Aquifer (1,200m) → Fungal (2,100m) → Crystal (3,000m) → Catacombs (3,950m) → Mantle (4,850m) → Inner Core (5,800m–6,371m)</p>
+            <h3 class="strata-heading">12 STRATA (0m → 15,000m)</h3>
+            <p class="strata-note">Surface (0m) → Caverns (650m) → Aquifer (1.9k) → Fungal (3.2k) → Crystal (4.5k) → Catacombs (5.8k) → Mantle (7.1k) → Outer Core (8.4k) → Dynamo Low-G (9.7k) → Citadel (11k) → Temporal Low-G (12.3k) → Core (13.6k–15k)</p>
           </div>
           <div class="guide-col">
             <h3>🎮 XBOX / ARCADE JOYSTICK</h3>
@@ -458,7 +458,7 @@
           <div id="victory-rank" class="victory-rank">RANK S</div>
           <div id="victory-badge" class="victory-badge hidden"></div>
         </div>
-        <p class="modal-sub">You conquered all 6,371 meters from sunlit camp to the heart of the Earth.</p>
+        <p class="modal-sub">You conquered all 15,000 meters across twelve biomes to the heart of the Earth.</p>
         <div id="victory-stats" class="stat-grid"></div>
         <div class="modal-buttons">
           <button id="btn-ng-plus" class="btn btn-primary" type="button">👑 ASCEND (NEW GAME+)</button>
@@ -469,6 +469,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/main.js?v=15"></script>
+  <script type="module" src="js/main.js?v=16"></script>
 </body>
 </html>

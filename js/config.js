@@ -1,20 +1,24 @@
 export const TILE = 48;
-export const WORLD_COLS = 148; // Expanded +37% wider!
-export const WORLD_ROWS = 560; // 560 * 48 = 26,880px tall (~1.83x total area vs 5.0!)
+export const WORLD_COLS = 108; // Crisp vertical shaft proportions (no overly wide sprawl!)
+export const WORLD_ROWS = 920; // 920 * 48 = 44,160px tall — 15,000m Deep Core Odyssey!
 export const SURFACE_ROW = 10;
-export const CORE_ROW = 534;
-export const CORE_ARENA_TRIGGER_ROW = 514;
-export const MAX_DEPTH_M = 6371; // Real Earth radius to the Inner Core!
+export const CORE_ROW = 890;
+export const CORE_ARENA_TRIGGER_ROW = 868;
+export const MAX_DEPTH_M = 15000; // 15,000m mega deep expedition to the Inner Core!
 
 // Single source of truth for biome row boundaries (aligned with BIOMES minDepth!)
 export const STRATA_ROWS = {
-  caverns: 43,    // ~401m
-  aquifer: 109,   // ~1,204m
-  fungal: 183,    // ~2,103m
-  crystal: 257,   // ~3,003m
-  catacombs: 335, // ~3,951m
-  mantle: 409,    // ~4,851m
-  core: 487,      // ~5,800m
+  caverns: 48,     // ~648m
+  aquifer: 122,    // ~1,909m
+  fungal: 198,     // ~3,205m
+  crystal: 274,    // ~4,500m
+  catacombs: 350,  // ~5,795m
+  mantle: 427,     // ~7,108m
+  outer_core: 503, // ~8,403m
+  dynamo: 580,     // ~9,716m
+  citadel: 656,    // ~11,011m
+  temporal: 733,   // ~12,324m
+  core: 809,       // ~13,619m
 };
 
 export function rowToDepthMeters(row) {
@@ -54,6 +58,10 @@ export const T = {
   MYTHRIL_ORE: 23,  // deep high-value ore
   SEAL_GATE: 24,    // glowing Ancient Seal barrier (opens with 4 Sigils!)
   DOOR_LOCKED: 25,  // dungeon rune door (opens via linked Pressure Plate!)
+  IRON_ROCK: 26,    // Outer Core Sea molten iron crust
+  DYNAMO_ROCK: 27,  // Dynamo Rift magnetized alloy stone
+  CITADEL_BRICK: 28,// Cinder Citadel fortress stone
+  TEMPORAL_ROCK: 29,// Temporal Abyss starlight stone
 };
 
 export function isSolidTile(t) {
@@ -63,7 +71,9 @@ export function isSolidTile(t) {
     t === T.BASALT || t === T.OBSIDIAN || t === T.CORE_STONE ||
     t === T.GOLD_ORE || t === T.GEM_ORE || t === T.LIMESTONE ||
     t === T.FUNGAL_ROCK || t === T.CATACOMB_BRICK || t === T.COPPER_ORE ||
-    t === T.MYTHRIL_ORE || t === T.SEAL_GATE || t === T.DOOR_LOCKED
+    t === T.MYTHRIL_ORE || t === T.SEAL_GATE || t === T.DOOR_LOCKED ||
+    t === T.IRON_ROCK || t === T.DYNAMO_ROCK || t === T.CITADEL_BRICK ||
+    t === T.TEMPORAL_ROCK
   );
 }
 
@@ -78,9 +88,9 @@ export const BIOMES = [
   {
     id: 'surface',
     name: 'SURFACE CAMP',
-    subtitle: 'Sunlit cliffs above the abyssal shaft',
+    subtitle: 'Sunlit cliffs above the 15,000m abyssal shaft',
     minDepth: 0,
-    maxDepth: 399,
+    maxDepth: 649,
     bgTop: '#4c96d4',
     bgBot: '#b6dcf2',
     darkness: 0.0,
@@ -91,8 +101,8 @@ export const BIOMES = [
     id: 'caverns',
     name: 'UPPER CAVERNS',
     subtitle: 'Timber shafts, tangled roots, and the Mole King lair',
-    minDepth: 400,
-    maxDepth: 1199,
+    minDepth: 650,
+    maxDepth: 1899,
     bgTop: '#241b16',
     bgBot: '#3a2a1e',
     darkness: 0.42,
@@ -103,8 +113,8 @@ export const BIOMES = [
     id: 'aquifer',
     name: 'SUNKEN AQUIFER',
     subtitle: 'Echoing limestone caverns and luminous underground pools',
-    minDepth: 1200,
-    maxDepth: 2099,
+    minDepth: 1900,
+    maxDepth: 3199,
     bgTop: '#0d2633',
     bgBot: '#154454',
     darkness: 0.44,
@@ -115,8 +125,8 @@ export const BIOMES = [
     id: 'fungal',
     name: 'FUNGAL UNDERGROWTH',
     subtitle: 'Giant bioluminescent mushroom vaults pulsing with spores',
-    minDepth: 2100,
-    maxDepth: 2999,
+    minDepth: 3200,
+    maxDepth: 4499,
     bgTop: '#1d122e',
     bgBot: '#311d4a',
     darkness: 0.46,
@@ -127,8 +137,8 @@ export const BIOMES = [
     id: 'crystal',
     name: 'CRYSTAL GROTTO',
     subtitle: 'Towering azure quartz vaults humming in the deep',
-    minDepth: 3000,
-    maxDepth: 3949,
+    minDepth: 4500,
+    maxDepth: 5799,
     bgTop: '#102433',
     bgBot: '#193b4f',
     darkness: 0.46,
@@ -139,8 +149,8 @@ export const BIOMES = [
     id: 'catacombs',
     name: 'FORGOTTEN CATACOMBS',
     subtitle: 'Ancient gilded brick trials guarding forgotten relics',
-    minDepth: 3950,
-    maxDepth: 4849,
+    minDepth: 5800,
+    maxDepth: 7099,
     bgTop: '#241c14',
     bgBot: '#3d2f20',
     darkness: 0.48,
@@ -151,8 +161,8 @@ export const BIOMES = [
     id: 'mantle',
     name: 'VOLCANIC MANTLE',
     subtitle: 'Cracked basalt over roaring rivers of magma',
-    minDepth: 4850,
-    maxDepth: 5799,
+    minDepth: 7100,
+    maxDepth: 8399,
     bgTop: '#2a130e',
     bgBot: '#591e12',
     darkness: 0.38,
@@ -160,11 +170,59 @@ export const BIOMES = [
     ambientFreq: 65,
   },
   {
+    id: 'outer_core',
+    name: 'OUTER CORE SEA',
+    subtitle: 'Molten iron oceans crossed by superheated thermal vents',
+    minDepth: 8400,
+    maxDepth: 9699,
+    bgTop: '#331208',
+    bgBot: '#6e280e',
+    darkness: 0.32,
+    moteColor: 'rgba(255, 178, 72, 0.62)',
+    ambientFreq: 62,
+  },
+  {
+    id: 'dynamo',
+    name: 'DYNAMO RIFT',
+    subtitle: 'Low-gravity magnetic arcs humming beneath the planet',
+    minDepth: 9700,
+    maxDepth: 10999,
+    bgTop: '#0b1d2e',
+    bgBot: '#133d4f',
+    darkness: 0.28,
+    moteColor: 'rgba(110, 245, 255, 0.65)',
+    ambientFreq: 86,
+  },
+  {
+    id: 'citadel',
+    name: 'CINDER CITADEL',
+    subtitle: 'Forgotten iron fortress sealed by twin rune gates',
+    minDepth: 11000,
+    maxDepth: 12299,
+    bgTop: '#261412',
+    bgBot: '#47211c',
+    darkness: 0.34,
+    moteColor: 'rgba(255, 196, 110, 0.52)',
+    ambientFreq: 68,
+  },
+  {
+    id: 'temporal',
+    name: 'TEMPORAL ABYSS',
+    subtitle: 'Low-gravity starlit chasm where time bends near the core',
+    minDepth: 12300,
+    maxDepth: 13599,
+    bgTop: '#140c29',
+    bgBot: '#2d1654',
+    darkness: 0.24,
+    moteColor: 'rgba(202, 162, 255, 0.72)',
+    ambientFreq: 96,
+  },
+  {
     id: 'core',
     name: 'THE INNER CORE',
-    subtitle: '6,371m — Heart of the Earth & the Core Golem',
-    minDepth: 5800,
-    maxDepth: 6371,
+    subtitle: '15,000m — Heart of the Earth & the Core Golem',
+    minDepth: 13600,
+    maxDepth: 15000,
     bgTop: '#3a1409',
     bgBot: '#a13812',
     darkness: 0.16,
@@ -293,6 +351,10 @@ export const RELICS = [
   { id: 'tablet_gold', name: 'Royal Seal', icon: '📜', biome: 'catacombs' },
   { id: 'crown', name: 'Obsidian Idol', icon: '🗿', biome: 'mantle' },
   { id: 'ember', name: 'Phoenix Ember', icon: '🔥', biome: 'mantle' },
+  { id: 'iron_gyro', name: 'Molten Gyro', icon: '⚙', biome: 'outer_core' },
+  { id: 'dynamo_coil', name: 'Dynamo Coil', icon: '🧲', biome: 'dynamo' },
+  { id: 'citadel_crest', name: 'Citadel Crest', icon: '🛡', biome: 'citadel' },
+  { id: 'chrono_shard', name: 'Chrono Shard', icon: '⏳', biome: 'temporal' },
   { id: 'heart', name: 'Core Medallion', icon: '☀', biome: 'core' },
   { id: 'nova_ring', name: 'Solar Signet', icon: '💍', biome: 'core' },
 ];

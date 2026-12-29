@@ -2,20 +2,20 @@ import {
   T, TILE, WORLD_COLS, WORLD_ROWS, CORE_ARENA_TRIGGER_ROW, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, DIFFICULTIES,
-} from './config.js?v=15';
-import { sfx } from './audio.js?v=15';
-import { music } from './music.js?v=15';
-import { loadSprites } from './sprites.js?v=15';
+} from './config.js?v=16';
+import { sfx } from './audio.js?v=16';
+import { music } from './music.js?v=16';
+import { loadSprites } from './sprites.js?v=16';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=15';
-import { ParticleSystem } from './particles.js?v=15';
-import { buildWorld } from './level.js?v=15';
-import { InputManager } from './input.js?v=15';
-import { GameRenderer } from './renderer.js?v=15';
-import { EventManager } from './events.js?v=15';
-import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=15';
+} from './storage.js?v=16';
+import { ParticleSystem } from './particles.js?v=16';
+import { buildWorld } from './level.js?v=16';
+import { InputManager } from './input.js?v=16';
+import { GameRenderer } from './renderer.js?v=16';
+import { EventManager } from './events.js?v=16';
+import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 
@@ -932,7 +932,7 @@ class CoreDelverGame {
       contBtn.classList.remove('hidden');
       const d = latest.data;
       const asc = d.ascension ? ` • NG+${d.ascension}` : '';
-      $('continue-meta').textContent = `Slot ${latest.slot + 1}${asc} • ${d.biomeName || 'Surface'} • ${d.bestDepth || 0}m • ${d.sigils?.length || 0}/4 Sigils • ${d.relics?.length || 0}/16 Relics`;
+      $('continue-meta').textContent = `Slot ${latest.slot + 1}${asc} • ${d.biomeName || 'Surface'} • ${d.bestDepth || 0}m • ${d.sigils?.length || 0}/4 Sigils • ${d.relics?.length || 0}/20 Relics`;
     } else {
       contBtn.classList.add('hidden');
     }
@@ -982,7 +982,7 @@ class CoreDelverGame {
         card.innerHTML = `
           <div class="slot-info">
             <h3>SLOT ${i + 1}${asc} — ${s.biomeName || 'SURFACE CAMP'}</h3>
-            <p class="slot-meta">Depth ${s.bestDepth || 0}m • Gold ${s.gold || 0} • Sigils ${s.sigils?.length || 0}/4 • Relics ${s.relics?.length || 0}/16 • ${formatTime(s.playTimeSec)} • ${dt}</p>
+            <p class="slot-meta">Depth ${s.bestDepth || 0}m • Gold ${s.gold || 0} • Sigils ${s.sigils?.length || 0}/4 • Relics ${s.relics?.length || 0}/20 • ${formatTime(s.playTimeSec)} • ${dt}</p>
           </div>
           <div class="slot-actions"></div>
         `;
@@ -1097,7 +1097,7 @@ class CoreDelverGame {
         },
         {
           icon: '🧭', name: 'RELIC COMPASS PING',
-          desc: nextRelic ? `Locks your edge compass onto ${nextRelic.biome.toUpperCase()} relic (${this.relics.length}/16 found).` : 'All 16 Ancient Relics found!',
+          desc: nextRelic ? `Locks your edge compass onto ${nextRelic.biome.toUpperCase()} relic (${this.relics.length}/20 found).` : 'All 20 Ancient Relics found!',
           have: this.hintedRelic ? 'ACTIVE' : 'OFF', cost: 55,
           can: !!nextRelic && this.hintedRelic !== nextRelic.id && this.gold >= 55,
           buy: () => {
@@ -1395,7 +1395,7 @@ class CoreDelverGame {
       this.bestDepth = depthM;
       this.checkQuests();
     }
-    for (const ms of [1000, 2000, 3000, 4000, 5000, 6000]) {
+    for (const ms of [1500, 3000, 5000, 7500, 10000, 12000, 14000]) {
       if (depthM >= ms && !this.milestonesReached.includes(ms)) {
         this.milestonesReached.push(ms);
         sfx.milestone();
@@ -1404,6 +1404,8 @@ class CoreDelverGame {
         this.toast(`🚩 MILESTONE ${ms.toLocaleString()}m! +${Math.round(ms / 40)}g`);
         if (ms >= 3000) this.unlockAchievement('a_depth3k');
         if (ms >= 5000) this.unlockAchievement('a_depth5k');
+        if (ms >= 10000) this.unlockAchievement('a_depth10k');
+        if (ms >= 12000) this.unlockAchievement('a_depth12k');
       }
     }
     // Cozy Surface Campfire auto-heal (+10 HP/s within 72px)
@@ -1436,7 +1438,8 @@ class CoreDelverGame {
       if (!this.visitedBiomes.includes(biome.id)) {
         this.visitedBiomes.push(biome.id);
         this.grantXp(35);
-        if (this.visitedBiomes.length >= 8) this.unlockAchievement('a_biomes');
+        if (biome.id === 'citadel') this.unlockAchievement('a_core_citadel');
+        if (this.visitedBiomes.length >= 12) this.unlockAchievement('a_biomes');
       }
       this.events.onBiomeEntered(biome.id, this);
     }
@@ -1567,12 +1570,26 @@ class CoreDelverGame {
     const ladderCol = foundLadderCol !== -1 ? foundLadderCol : Math.floor(p.x / TILE);
     document.querySelectorAll('.t-ladder').forEach((el) => el.classList.toggle('near-ladder', p.nearLadder));
 
+    // Check if player is inside a Low-Gravity Rift Zone (Dynamo Rift / Temporal Abyss!)
+    let activeLowGrav = null;
+    if (this.world.lowGravZones) {
+      for (const z of this.world.lowGravZones) {
+        if (p.x >= z.x && p.x <= z.x + z.w && p.y >= z.y && p.y <= z.y + z.h) {
+          activeLowGrav = z;
+          break;
+        }
+      }
+    }
+    p.inLowGrav = activeLowGrav;
+    if (activeLowGrav) this.unlockAchievement('a_lowgrav');
+
     const moveDir = (this.input.right ? 1 : 0) - (this.input.left ? 1 : 0);
     const overdriveBoost = (p.overdriveTimer || 0) > 0 ? 1.28 : 1.0;
     const elixirBoost = (p.elixirTimer || 0) > 0 ? 1.42 : 1.0;
     const pulseBoost = this.events?.active?.id === 'core_pulse' ? 1.15 : 1.0;
     const webMult = (p.slowTimer || 0) > 0 ? 0.62 : 1.0;
-    const speedBonus = (1 + (this.upgrades.boots || 0) * 0.08) * overdriveBoost * elixirBoost * pulseBoost * webMult;
+    const relicSpd = this.relics.length >= 20 ? 1.20 : 1.0;
+    const speedBonus = (1 + (this.upgrades.boots || 0) * 0.08) * overdriveBoost * elixirBoost * pulseBoost * webMult * relicSpd;
     const maxRun = PHYSICS.runSpeed * speedBonus;
 
     p.ladderBoostTimer = Math.max(0, (p.ladderBoostTimer || 0) - dt);
@@ -1732,10 +1749,12 @@ class CoreDelverGame {
       p.wallSliding = !p.grounded && !p.groundPounding && p.vy > 40 &&
         ((wallL && this.input.left) || (wallR && this.input.right));
 
-      // Gravity
-      p.vy += PHYSICS.gravity * dt;
+      // Gravity (52% floaty leaping inside Low-Gravity Rift Zones!)
+      const gMult = activeLowGrav ? activeLowGrav.gravMult : 1.0;
+      const effMaxFall = activeLowGrav ? 480 : PHYSICS.maxFall;
+      p.vy += PHYSICS.gravity * gMult * dt;
       if (p.wallSliding && p.vy > 180) p.vy = 180;
-      else if (p.vy > PHYSICS.maxFall && !p.groundPounding) p.vy = PHYSICS.maxFall;
+      else if (p.vy > effMaxFall && !p.groundPounding) p.vy = effMaxFall;
 
       // Coyote time
       if (p.grounded) {
@@ -1846,7 +1865,7 @@ class CoreDelverGame {
         // Bug Fix #1: 0.32s grace window after leaving a ladder prevents unfair slide-off fall damage!
         const recentLadder = (this.time - (p.lastLadderTime || -10)) < 0.32;
         const recentVent = (this.time - (p.lastVentTime || -10)) < 0.48;
-        if (!this.peacefulMode && !recentLadder && !recentVent && !inWater && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
+        if (!this.peacefulMode && !recentLadder && !recentVent && !inWater && !p.inLowGrav && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
           const fDmg = Math.round(((fallSpeed - 700) / 10) * this.getDiffConfig().dmgMult);
           if (fDmg >= 6) {
             this.damagePlayer(fDmg, 0, -180);
@@ -2322,7 +2341,7 @@ class CoreDelverGame {
       $('gameover-stats').innerHTML = this.buildStatBoxes([
         ['Depth', `${yToDepthMeters(p.y)}m`],
         ['Sigils', `${this.sigils.length}/4`],
-        ['Relics', `${this.relics.length}/16`],
+        ['Relics', `${this.relics.length}/20`],
       ]);
       this.setMode('gameover');
     }
@@ -2866,8 +2885,8 @@ class CoreDelverGame {
   updateBoss(b, dt, dx) {
     const ratio = b.hp / b.maxHp;
     const diff = this.getDiffConfig();
-    const minAddX = (this.world.arenaBounds?.minX || 39 * TILE) + TILE;
-    const maxAddX = (this.world.arenaBounds?.maxX || 109 * TILE) - TILE;
+    const minAddX = (this.world.arenaBounds?.minX || 19 * TILE) + TILE;
+    const maxAddX = (this.world.arenaBounds?.maxX || 89 * TILE) - TILE;
     b.phase = ratio < 0.33 ? 3 : ratio < 0.66 ? 2 : 1;
 
     if (b.phase >= 2 && !b.summonedP2) {
@@ -3195,12 +3214,12 @@ class CoreDelverGame {
         sfx.fanfare();
         this.particles.ring(x, y, '#ffd86b', 64, 0.5, 4);
         this.toast(`Found Relic: ${rel?.icon || '★'} ${rel?.name || relicId} (+60g)`);
-        if (this.relics.length === 4) this.toast('🎁 SET BONUS (4/16): +10% Gold!');
-        if (this.relics.length === 8) this.toast('🎁 SET BONUS (8/16): +15% XP!');
-        if (this.relics.length === 12) this.toast('🎁 SET BONUS (12/16): +10% Crit!');
+        if (this.relics.length === 4) this.toast('🎁 SET BONUS (4/20): +10% Gold!');
+        if (this.relics.length === 8) this.toast('🎁 SET BONUS (8/20): +15% XP!');
+        if (this.relics.length === 12) this.toast('🎁 SET BONUS (12/20): +10% Crit!');
         if (this.relics.length >= RELICS.length) {
           this.unlockAchievement('a_relics');
-          this.toast('🎁 MASTER BONUS (16/16): +25% DMG!');
+          this.toast('🎁 MASTER BONUS (20/20): +25% DMG & +20% SPD!');
         }
         this.checkQuests();
         this.autoSave();
@@ -3352,7 +3371,7 @@ class CoreDelverGame {
     }
     if (!promptText && this.sigils.length < 4 && !this.peacefulMode && this.world.sealGateTiles?.length) {
       const gateY = this.world.sealGateTiles[0].r * TILE;
-      const gateX = (this.world.sealGateLadderCol || 73) * TILE;
+      const gateX = (this.world.sealGateLadderCol || 53) * TILE;
       if (Math.abs(p.y - gateY) < 110 && Math.abs(p.x - gateX) < 180) {
         promptText = `🔒 CORE SEAL: NEED ${this.sigils.length}/4 SIGILS`;
         promptAction = () => this.openCodex('quests');
@@ -3420,7 +3439,7 @@ class CoreDelverGame {
       ['Time', formatTime(this.playTimeSec)],
       ['Level', `LV ${this.level}`],
       ['Sigils', `${this.sigils.length}/4`],
-      ['Relics', `${this.relics.length}/16`],
+      ['Relics', `${this.relics.length}/20`],
       ['Lore', `${this.loreFound.length}/10`],
       ['Trophies', `${this.achievements.length}/${ACHIEVEMENTS.length}`],
       ['Weapons', `${this.unlockedWeapons.length}/8`],
@@ -3486,7 +3505,7 @@ class CoreDelverGame {
     $('hud-biome-name').textContent = this.ascension > 0 ? `${biome.name} +${this.ascension}` : biome.name;
     $('hud-gold').textContent = this.gold;
     $('hud-gems').textContent = this.gems;
-    $('hud-relics').textContent = `${this.relics.length}/16`;
+    $('hud-relics').textContent = `${this.relics.length}/20`;
     const sigEl = $('hud-sigils');
     if (sigEl) sigEl.textContent = `${this.sigils.length}/4`;
 
@@ -3519,6 +3538,7 @@ class CoreDelverGame {
       const elx = p.elixirTimer || 0;
       const web = p.slowTimer || 0;
       const parts = [];
+      if (p.inLowGrav) parts.push(`🪐 LOW-G`);
       if (od > 0) parts.push(`⚡ OVERDRIVE ${od.toFixed(1)}s`);
       if (elx > 0) parts.push(`🧪 HASTE ${elx.toFixed(1)}s`);
       if (web > 0) parts.push(`🕸 WEBBED ${web.toFixed(1)}s`);
@@ -3545,7 +3565,7 @@ class CoreDelverGame {
     this.unlockAchievement('a_sigil1');
     if (this.sigils.length >= 4) {
       this.unlockAchievement('a_sigil4');
-      this.toast('✨ ALL 4 SIGILS UNITED! Core Gate Seal at 5,800m OPENED!');
+      this.toast('✨ ALL 4 SIGILS UNITED! Core Gate Seal at 13,600m OPENED!');
     }
     this.openSealGateIfReady();
     this.checkQuests();
@@ -3554,7 +3574,7 @@ class CoreDelverGame {
 
   openSealGateIfReady() {
     if (!this.world.sealGateTiles) return;
-    const ladderCol = this.world.sealGateLadderCol || 73;
+    const ladderCol = this.world.sealGateLadderCol || 53;
     const open = this.sigils.length >= 4 || this.peacefulMode;
     for (const { c, r } of this.world.sealGateTiles) {
       this.world.tiles[r * WORLD_COLS + c] = open ? (c === ladderCol ? T.LADDER : T.AIR) : T.SEAL_GATE;
@@ -3873,6 +3893,7 @@ class CoreDelverGame {
         <span class="${n >= 8 ? 'sb-on' : ''}">8: +15% XP</span>
         <span class="${n >= 12 ? 'sb-on' : ''}">12: +10% Crit</span>
         <span class="${n >= 16 ? 'sb-on' : ''}">16: +25% DMG</span>
+        <span class="${n >= 20 ? 'sb-on' : ''}">20: +20% SPD</span>
       </div>`;
       body.innerHTML = strip + `<div class="relic-dots-grid">${RELICS.map((r) => {
         const found = this.relics.includes(r.id);

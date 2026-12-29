@@ -1,8 +1,8 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, CORE_ARENA_TRIGGER_ROW, MAX_DEPTH_M, STRATA_ROWS, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=15';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=15';
-import { buildTileAtlas } from './tileatlas.js?v=15';
-import { NPCS } from './data2.js?v=15';
-import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=15';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, CORE_ARENA_TRIGGER_ROW, MAX_DEPTH_M, STRATA_ROWS, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=16';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=16';
+import { buildTileAtlas } from './tileatlas.js?v=16';
+import { NPCS } from './data2.js?v=16';
+import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=16';
 
 export class GameRenderer {
   constructor() {
@@ -173,6 +173,28 @@ export class GameRenderer {
       for (const npc of world.npcs) {
         if (npc.x < cam.x - 100 || npc.x > cam.x + visW + 100 || npc.y < cam.y - 100 || npc.y > cam.y + visH + 100) continue;
         this.drawNPC(ctx, npc, game.talkedNpcs?.includes(npc.id), time);
+      }
+    }
+
+    // Low-Gravity Rift Zones (Dynamo Rift & Temporal Abyss shimmer motes!)
+    if (world.lowGravZones) {
+      for (const z of world.lowGravZones) {
+        if (z.x + z.w < cam.x || z.x > cam.x + visW || z.y + z.h < cam.y || z.y > cam.y + visH) continue;
+        ctx.save();
+        const x0 = Math.max(z.x, cam.x);
+        const x1 = Math.min(z.x + z.w, cam.x + visW);
+        const y0 = Math.max(z.y, cam.y);
+        const y1 = Math.min(z.y + z.h, cam.y + visH);
+        const spanW = Math.max(1, x1 - x0);
+        const spanH = Math.max(1, y1 - y0);
+        ctx.fillStyle = z.color || '#6ef5ff';
+        for (let i = 0; i < 14; i++) {
+          const sx = x0 + ((i * 197 + 41) % spanW);
+          const sy = y0 + (((i * 131 - time * (32 + (i % 4) * 10)) % spanH + spanH) % spanH);
+          ctx.globalAlpha = 0.25 + 0.2 * Math.sin(time * 3.5 + i);
+          ctx.fillRect(Math.round(sx), Math.round(sy), 3, i % 3 === 0 ? 12 : 5);
+        }
+        ctx.restore();
       }
     }
 
@@ -428,7 +450,7 @@ export class GameRenderer {
   }
 
   drawSurfaceGodRays(ctx, time) {
-    const sx = 72 * TILE;
+    const sx = 52 * TILE;
     const sway = Math.sin(time * 0.9) * 10;
     ctx.save();
     for (let i = 0; i < 3; i++) {
@@ -536,13 +558,17 @@ export class GameRenderer {
       }
     } else {
       const colors =
-        biome.id === 'aquifer'   ? ['#081d26', '#0e2d3b', '#143e4f', '#1a4f63'] :
-        biome.id === 'fungal'    ? ['#160c24', '#221338', '#2e1a4a', '#3b215c'] :
-        biome.id === 'crystal'   ? ['#0d1c29', '#112536', '#163147', '#1a3b54'] :
-        biome.id === 'catacombs' ? ['#1f1710', '#2b2016', '#382a1c', '#453422'] :
-        biome.id === 'mantle'    ? ['#210e0a', '#2e120d', '#3e170f', '#521d11'] :
-        biome.id === 'core'      ? ['#2e0e06', '#4a180a', '#6e240c', '#8f310f'] :
-                                   ['#1d1510', '#241a13', '#2d2017', '#35261b'];
+        biome.id === 'aquifer'    ? ['#081d26', '#0e2d3b', '#143e4f', '#1a4f63'] :
+        biome.id === 'fungal'     ? ['#160c24', '#221338', '#2e1a4a', '#3b215c'] :
+        biome.id === 'crystal'    ? ['#0d1c29', '#112536', '#163147', '#1a3b54'] :
+        biome.id === 'catacombs'  ? ['#1f1710', '#2b2016', '#382a1c', '#453422'] :
+        biome.id === 'mantle'     ? ['#210e0a', '#2e120d', '#3e170f', '#521d11'] :
+        biome.id === 'outer_core' ? ['#290e06', '#3e170a', '#59210d', '#752c10'] :
+        biome.id === 'dynamo'     ? ['#071624', '#0b2236', '#10314a', '#154261'] :
+        biome.id === 'citadel'    ? ['#1d0e0d', '#2b1614', '#3b1e1b', '#4d2621'] :
+        biome.id === 'temporal'   ? ['#0e071f', '#180d33', '#23144a', '#311c66'] :
+        biome.id === 'core'       ? ['#2e0e06', '#4a180a', '#6e240c', '#8f310f'] :
+                                    ['#1d1510', '#241a13', '#2d2017', '#35261b'];
       const bh = Math.ceil(h / colors.length);
       for (let i = 0; i < colors.length; i++) {
         ctx.fillStyle = colors[i];
@@ -552,10 +578,31 @@ export class GameRenderer {
           for (let x = 0; x < w; x += 8) ctx.fillRect(x, i * bh + bh - 4, 4, 4);
         }
       }
+      if (biome.id === 'dynamo') {
+        // Magnetic aurora streaks drifting upward!
+        ctx.fillStyle = 'rgba(110, 245, 255, 0.12)';
+        for (let i = 0; i < 6; i++) {
+          const ax = ((i * 190 - cam.x * 0.15) % (w + 180) + (w + 180)) % (w + 180) - 90;
+          const ay = Math.round(((time * -36 + i * 110) % h + h) % h);
+          ctx.fillRect(ax, ay, 4, 52);
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(247, 212, 94, 0.10)' : 'rgba(110, 245, 255, 0.12)';
+        }
+      } else if (biome.id === 'temporal') {
+        // Floating starfield inside the Temporal Abyss!
+        for (let i = 0; i < 36; i++) {
+          const sx = ((i * 137 + 29 - cam.x * 0.08) % w + w) % w;
+          const sy = ((i * 89 + 41 - time * (6 + (i % 4) * 3)) % h + h) % h;
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(202, 162, 255, 0.65)' : i % 3 === 1 ? 'rgba(142, 245, 255, 0.55)' : 'rgba(255, 242, 178, 0.5)';
+          ctx.fillRect(Math.round(sx), Math.round(sy), i % 5 === 0 ? 4 : 2, i % 5 === 0 ? 4 : 2);
+        }
+      }
       ctx.fillStyle = biome.id === 'crystal' || biome.id === 'aquifer' ? 'rgba(56, 175, 194, 0.14)' :
+                      biome.id === 'dynamo' ? 'rgba(76, 232, 255, 0.12)' :
                       biome.id === 'fungal' ? 'rgba(185, 107, 255, 0.12)' :
+                      biome.id === 'temporal' ? 'rgba(180, 128, 255, 0.11)' :
                       biome.id === 'catacombs' ? 'rgba(218, 178, 92, 0.10)' :
-                      biome.id === 'mantle' || biome.id === 'core' ? 'rgba(170, 56, 20, 0.16)' :
+                      biome.id === 'citadel' ? 'rgba(165, 68, 48, 0.15)' :
+                      biome.id === 'mantle' || biome.id === 'outer_core' || biome.id === 'core' ? 'rgba(170, 56, 20, 0.16)' :
                       'rgba(10, 7, 5, 0.25)';
       for (let x = -32; x < w + 64; x += 96) {
         const sx = Math.round(x - ((cam.x * 0.2) % 96));
@@ -576,16 +623,31 @@ export class GameRenderer {
           ctx.fillStyle = 'rgba(42, 118, 148, 0.18)';
           ctx.fillRect(x + 4, y + 8, 16, 10);
           ctx.fillRect(x + 28, y + 28, 12, 8);
+        } else if (biome.id === 'dynamo') {
+          ctx.fillStyle = 'rgba(44, 130, 168, 0.18)';
+          ctx.fillRect(x + 6, y + 6, 22, 6);
+          ctx.fillStyle = `rgba(110, 245, 255, ${0.10 + Math.sin(time * 3 + c + r) * 0.05})`;
+          ctx.fillRect(x + 14, y + 24, 14, 4);
         } else if (biome.id === 'fungal') {
           ctx.fillStyle = 'rgba(130, 72, 185, 0.16)';
           ctx.fillRect(x + 6, y + 8, 14, 10);
           ctx.fillStyle = `rgba(87, 242, 185, ${0.08 + Math.sin(time * 2 + c + r) * 0.04})`;
           ctx.fillRect(x + 28, y + 26, 6, 6);
+        } else if (biome.id === 'temporal') {
+          ctx.fillStyle = 'rgba(110, 68, 185, 0.15)';
+          ctx.fillRect(x + 8, y + 8, 12, 8);
+          ctx.fillStyle = `rgba(218, 188, 255, ${0.12 + Math.sin(time * 2.5 + c * 2 + r) * 0.06})`;
+          ctx.fillRect(x + 28, y + 22, 4, 4);
         } else if (biome.id === 'catacombs') {
           ctx.fillStyle = 'rgba(145, 115, 62, 0.16)';
           ctx.fillRect(x + 4, y + 6, 20, 10);
           ctx.fillRect(x + 24, y + 28, 16, 8);
-        } else if (biome.id === 'mantle' || biome.id === 'core') {
+        } else if (biome.id === 'citadel') {
+          ctx.fillStyle = 'rgba(120, 48, 42, 0.22)';
+          ctx.fillRect(x + 4, y + 6, 20, 12);
+          ctx.fillStyle = `rgba(255, 146, 56, ${0.09 + Math.sin(time * 3 + c + r) * 0.04})`;
+          ctx.fillRect(x + 28, y + 28, 6, 6);
+        } else if (biome.id === 'mantle' || biome.id === 'outer_core' || biome.id === 'core') {
           ctx.fillStyle = 'rgba(92, 32, 18, 0.22)';
           ctx.fillRect(x + 2, y + 6, 18, 10);
           ctx.fillStyle = `rgba(255, 110, 32, ${0.09 + Math.sin(time * 2 + c + r) * 0.04})`;
@@ -615,7 +677,17 @@ export class GameRenderer {
             ctx.fillRect(x, y, TILE, 6);
             const h = (c * 31 + r * 17) & 15;
             if (r > SURFACE_ROW + 2 && h === 0) {
-              if (r >= STRATA_ROWS.crystal && r < STRATA_ROWS.catacombs) {
+              if (r >= STRATA_ROWS.temporal && r < STRATA_ROWS.core) {
+                ctx.fillStyle = '#ca9eff';
+                ctx.fillRect(x + 18, y, 8, 12);
+                ctx.fillStyle = '#8ef5ff';
+                ctx.fillRect(x + 20, y + 12, 4, 8);
+              } else if (r >= STRATA_ROWS.dynamo && r < STRATA_ROWS.citadel) {
+                ctx.fillStyle = '#4ce8ff';
+                ctx.fillRect(x + 18, y, 10, 10);
+                ctx.fillStyle = '#ffe066';
+                ctx.fillRect(x + 20, y + 10, 6, 8);
+              } else if (r >= STRATA_ROWS.crystal && r < STRATA_ROWS.catacombs) {
                 ctx.fillStyle = '#3dcaf2';
                 ctx.fillRect(x + 18, y, 12, 10);
                 ctx.fillRect(x + 20, y + 10, 8, 8);
@@ -911,6 +983,19 @@ export class GameRenderer {
       // Golden scroll in hand
       ctx.fillStyle = '#ffe58f';
       ctx.fillRect(x + npc.facing * 12 - 3, y - 26 + bob, 8, 12);
+    } else if (npc.id === 'nyx') {
+      // Electric cyan magnetic halo & glowing visor
+      ctx.fillStyle = '#6ef5ff';
+      ctx.fillRect(x - 7, y - 42 + bob, 14, 4);
+      ctx.fillStyle = `rgba(110, 245, 255, ${0.42 + Math.sin(time * 5) * 0.16})`;
+      ctx.fillRect(x - 16, y - 59 + bob, 32, 3);
+    } else if (npc.id === 'korr') {
+      // Crimson citadel cape & horned helm crests
+      ctx.fillStyle = '#8f251b';
+      ctx.fillRect(x - npc.facing * 13 - 2, y - 28 + bob, 6, 20);
+      ctx.fillStyle = '#f7c348';
+      ctx.fillRect(x - 15, y - 59 + bob, 4, 8);
+      ctx.fillRect(x + 11, y - 59 + bob, 4, 8);
     }
     // Hat / Helmet (Pip gets spotted mushroom cap!)
     if (npc.id === 'pip') {
@@ -1776,9 +1861,13 @@ export class GameRenderer {
     ctx.strokeStyle = '#f2b244';
     ctx.lineWidth = 2;
     ctx.strokeRect(gx - 8, gy0 - 2, 16, gh + 4);
-    const segColors = ['#5fa8d3', '#a67546', '#3caeb8', '#b96bff', '#4ec4e8', '#c9a659', '#e05d28', '#ffae33'];
-    const segH = gh / 8;
-    for (let i = 0; i < 8; i++) {
+    const segColors = [
+      '#5fa8d3', '#a67546', '#3caeb8', '#b96bff',
+      '#4ec4e8', '#c9a659', '#e05d28', '#c94a1c',
+      '#4ce8ff', '#9c3d32', '#b98cff', '#ffae33',
+    ];
+    const segH = gh / segColors.length;
+    for (let i = 0; i < segColors.length; i++) {
       ctx.fillStyle = segColors[i];
       ctx.fillRect(gx - 4, Math.round(gy0 + i * segH + 1), 8, Math.max(2, Math.floor(segH - 2)));
     }
@@ -1882,11 +1971,11 @@ export class GameRenderer {
   }
 
   drawMiniMap(ctx, w, h, world, game, time) {
-    // Measure actual live DOM chrome so the Radar never overlaps on real iPhones (Dynamic Island / Home bar), iPads, or Desktop!
+    // Measure actual live DOM chrome so the Radar never overlaps on real iPhones, iPads, or Desktop!
     let safeTop = 18;
     let safeBottom = h - 18;
-    let safeLeft = 18;
-    let safeRight = w - 18;
+    const safeLeft = 18;
+    const safeRight = w - 18;
 
     const pad = 12;
     const measureRect = (sel) => {
@@ -1900,34 +1989,61 @@ export class GameRenderer {
     for (const sel of ['.hud-top', '#quick-item-bar', '#weapon-bar', '#hud-alerts', '#quest-pill']) {
       const r = measureRect(sel);
       if (!r) continue;
-      const isTopBand = r.bottom <= h * 0.5;
-      const isBotBand = r.top >= h * 0.5;
-      if (isTopBand) safeTop = Math.max(safeTop, r.bottom + pad);
-      if (isBotBand) safeBottom = Math.min(safeBottom, r.top - pad);
+      if (r.bottom <= h * 0.5) safeTop = Math.max(safeTop, r.bottom + pad);
+      if (r.top >= h * 0.5) safeBottom = Math.min(safeBottom, r.top - pad);
     }
 
     const frameHead = 28;
     const frameFoot = 26;
     const frameSide = 12;
-    const availH = Math.max(120, (safeBottom - safeTop) - frameHead - frameFoot);
+    const availH = Math.max(130, (safeBottom - safeTop) - frameHead - frameFoot);
     const availW = Math.max(140, (safeRight - safeLeft) - frameSide * 2);
 
-    // Keep crisp readable map proportions while fitting strictly inside the safe zone
-    const maxMapW = Math.min(availW, Math.round(availH * 0.72), 460);
-    const mh = Math.min(availH, Math.round(maxMapW / 0.52), 560);
-    const mw = Math.min(maxMapW, Math.max(140, Math.round(mh * 0.58)));
-    const ox = Math.round((safeLeft + safeRight - mw) / 2);
+    const tileColorAt = (r, c) => {
+      const t = world.tiles[r * WORLD_COLS + c];
+      if (t === T.AIR) {
+        return r < SURFACE_ROW ? '#3e7db8' :
+          r < STRATA_ROWS.aquifer ? '#29201a' :
+          r < STRATA_ROWS.fungal ? '#143845' :
+          r < STRATA_ROWS.crystal ? '#291740' :
+          r < STRATA_ROWS.catacombs ? '#152e40' :
+          r < STRATA_ROWS.mantle ? '#362a1d' :
+          r < STRATA_ROWS.outer_core ? '#331510' :
+          r < STRATA_ROWS.dynamo ? '#471b0d' :
+          r < STRATA_ROWS.citadel ? '#102e42' :
+          r < STRATA_ROWS.temporal ? '#3b1916' :
+          r < STRATA_ROWS.core ? '#241242' : '#4a1b0e';
+      }
+      if (t === T.LAVA) return '#ff6b1c';
+      if (t === T.WATER_TOP) return '#4ad7f7';
+      if (t === T.SEAL_GATE) return '#ff78d4';
+      if (t === T.DOOR_LOCKED) return '#ffe066';
+      if (t === T.MYTHRIL_ORE) return '#62c4ff';
+      if (t === T.GOLD_ORE || t === T.COPPER_ORE) return '#f4b93b';
+      if (t === T.GEM_ORE) return '#4ad7f7';
+      if (t === T.LADDER) return '#c48d4f';
+      if (t === T.GRASS) return '#52a840';
+      return null;
+    };
+
+    const showLocalZoom = availW >= 540 && availH >= 220;
+    const gap = 16;
+    const mh = Math.min(availH, 540);
+    // Tall 108x920 overview with clean readable width & depth tick gutter
+    const tickGutter = 34;
+    const mw = Math.min(showLocalZoom ? 196 : Math.min(availW - tickGutter, 230), Math.max(122, Math.round(mh * 0.42)));
+    const zw = showLocalZoom ? Math.min(310, availW - mw - tickGutter - gap - 16) : 0;
+    const totalInnerW = mw + tickGutter + (showLocalZoom ? gap + zw : 0);
+    const ox = Math.round((safeLeft + safeRight - totalInnerW) / 2) + tickGutter;
     const oy = Math.round(safeTop + frameHead + (availH - mh) / 2);
-    const cw = mw / WORLD_COLS;
-    const ch = mh / WORLD_ROWS;
 
     ctx.save();
     ctx.fillStyle = 'rgba(8, 10, 16, 0.90)';
     ctx.fillRect(0, 0, w, h);
 
-    const fx = ox - frameSide;
+    const fx = ox - tickGutter - frameSide;
     const fy = oy - frameHead;
-    const fw = mw + frameSide * 2;
+    const fw = totalInnerW + frameSide * 2;
     const fh = mh + frameHead + frameFoot;
 
     ctx.fillStyle = '#12151f';
@@ -1936,41 +2052,38 @@ export class GameRenderer {
     ctx.lineWidth = 3;
     ctx.strokeRect(fx, fy, fw, fh);
 
-    ctx.font = `${fw < 200 ? 6 : fw < 260 ? 7 : 8}px "Press Start 2P", monospace`;
+    ctx.font = `${fw < 210 ? 6 : fw < 290 ? 7 : 8}px "Press Start 2P", monospace`;
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe078';
-    const titleTxt = fw < 190 ? 'RADAR 6,371m' : fw < 260 ? 'RADAR 6,371m (TAP)' : 'ABYSSAL RADAR 6,371m [M]';
-    ctx.fillText(titleTxt, ox + mw / 2, oy - 10, fw - 12);
+    const titleTxt = fw < 200 ? '15,000m RADAR' : fw < 300 ? 'RADAR 15,000m (TAP)' : 'DEEP CORE RADAR 15,000m [M]';
+    ctx.fillText(titleTxt, fx + fw / 2, oy - 10, fw - 14);
 
-    for (let r = 0; r < WORLD_ROWS; r++) {
+    // Full-world overview map (compressed cleanly in rows)
+    const cw = mw / WORLD_COLS;
+    const ch = mh / WORLD_ROWS;
+    const rowStep = WORLD_ROWS > mh ? 2 : 1;
+    for (let r = 0; r < WORLD_ROWS; r += rowStep) {
       for (let c = 0; c < WORLD_COLS; c++) {
-        const t = world.tiles[r * WORLD_COLS + c];
-        if (t === T.AIR) {
-          ctx.fillStyle =
-            r < SURFACE_ROW ? '#3e7db8' :
-            r < STRATA_ROWS.aquifer ? '#29201a' :
-            r < STRATA_ROWS.fungal ? '#143845' :
-            r < STRATA_ROWS.crystal ? '#291740' :
-            r < STRATA_ROWS.catacombs ? '#152e40' :
-            r < STRATA_ROWS.mantle ? '#362a1d' :
-            r < STRATA_ROWS.core ? '#331510' : '#4a1b0e';
-        } else if (t === T.LAVA) ctx.fillStyle = '#ff6b1c';
-        else if (t === T.WATER_TOP) ctx.fillStyle = '#4ad7f7';
-        else if (t === T.SEAL_GATE) ctx.fillStyle = '#ff78d4';
-        else if (t === T.DOOR_LOCKED) ctx.fillStyle = '#ffe066';
-        else if (t === T.MYTHRIL_ORE) ctx.fillStyle = '#62c4ff';
-        else if (t === T.GOLD_ORE || t === T.COPPER_ORE) ctx.fillStyle = '#f4b93b';
-        else if (t === T.GEM_ORE) ctx.fillStyle = '#4ad7f7';
-        else if (t === T.LADDER) ctx.fillStyle = '#c48d4f';
-        else if (t === T.GRASS) ctx.fillStyle = '#52a840';
-        else continue;
-        ctx.fillRect(ox + c * cw, oy + r * ch, Math.ceil(cw), Math.ceil(ch) + 0.5);
+        let col = tileColorAt(r, c);
+        if (!col && rowStep === 2 && r + 1 < WORLD_ROWS) col = tileColorAt(r + 1, c);
+        if (!col) continue;
+        ctx.fillStyle = col;
+        ctx.fillRect(ox + c * cw, oy + r * ch, Math.ceil(cw), Math.ceil(ch * rowStep) + 0.5);
       }
     }
 
-    // Discovered secret rooms highlighted with soft emerald border
+    // Highlight low-gravity rifts softly on overview radar
+    if (world.lowGravZones) {
+      ctx.strokeStyle = 'rgba(110, 245, 255, 0.55)';
+      ctx.lineWidth = 1;
+      for (const z of world.lowGravZones) {
+        ctx.strokeRect(ox + (z.x / TILE) * cw, oy + (z.y / TILE) * ch, (z.w / TILE) * cw, (z.h / TILE) * ch);
+      }
+    }
+
+    // Discovered secret rooms highlighted with emerald border
     if (world.secretRooms && game.secretsFound?.length) {
-      ctx.strokeStyle = 'rgba(115, 224, 143, 0.75)';
+      ctx.strokeStyle = 'rgba(115, 224, 143, 0.85)';
       ctx.lineWidth = 1;
       for (const sr of world.secretRooms) {
         if (!game.secretsFound.includes(sr.id)) continue;
@@ -1981,6 +2094,76 @@ export class GameRenderer {
           Math.max(3, (sr.h / TILE) * ch)
         );
       }
+    }
+
+    // Depth scale ticks: 0 / 3k / 6k / 9k / 12k / 15k
+    ctx.font = '5.5px "Press Start 2P", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#a8b3c7';
+    for (const dm of [0, 3000, 6000, 9000, 12000, 15000]) {
+      const rTick = SURFACE_ROW + (dm / MAX_DEPTH_M) * (CORE_ROW - SURFACE_ROW);
+      const ty = Math.round(oy + rTick * ch);
+      ctx.fillRect(ox - 5, ty, 4, 1);
+      ctx.fillText(dm === 0 ? '0m' : `${dm / 1000}k`, ox - 7, ty + 2);
+    }
+
+    // Draw zoomed local sector box on overview & render side-by-side zoomed panel on wide screens!
+    const pRow = Math.max(0, Math.min(WORLD_ROWS - 1, Math.floor(game.player.y / TILE)));
+    const zRowSpan = 108;
+    const zr0 = Math.max(0, Math.min(WORLD_ROWS - zRowSpan, pRow - Math.floor(zRowSpan / 2)));
+    const zr1 = Math.min(WORLD_ROWS - 1, zr0 + zRowSpan);
+
+    if (showLocalZoom && zw > 80) {
+      const zx = ox + mw + gap;
+      const zy = oy;
+      // Box on overview showing current zoomed sector
+      ctx.strokeStyle = 'rgba(255, 224, 102, 0.85)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(ox, oy + zr0 * ch, mw, (zr1 - zr0 + 1) * ch);
+
+      // Local zoomed background & border
+      ctx.fillStyle = '#0c0f17';
+      ctx.fillRect(zx, zy, zw, mh);
+      const zcw = zw / WORLD_COLS;
+      const zch = mh / (zr1 - zr0 + 1);
+      for (let r = zr0; r <= zr1; r++) {
+        for (let c = 0; c < WORLD_COLS; c++) {
+          const col = tileColorAt(r, c);
+          if (!col) continue;
+          ctx.fillStyle = col;
+          ctx.fillRect(zx + c * zcw, zy + (r - zr0) * zch, Math.ceil(zcw) + 0.5, Math.ceil(zch) + 0.5);
+        }
+      }
+      ctx.strokeStyle = '#6ef5ff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(zx, zy, zw, mh);
+
+      const zdot = (wx, wy, col, sz = 5) => {
+        const wr = wy / TILE;
+        if (wr < zr0 || wr > zr1 + 1) return;
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(zx + (wx / TILE) * zcw - sz / 2), Math.round(zy + (wr - zr0) * zch - sz / 2), sz, sz);
+      };
+      if (world.springs) for (const sp of world.springs) zdot(sp.x + sp.w / 2, sp.y, '#45e6d3', 4);
+      if (world.portals) for (const pt of world.portals) zdot(pt.x, pt.y - 24, pt.color || '#c978ff', 5);
+      for (const cp of world.checkpoints) zdot(cp.x, cp.y - 16, cp.active ? '#73e08f' : '#6c7791', 6);
+      for (const chst of world.chests) if (!chst.opened) zdot(chst.x, chst.y - 16, '#ffd866', 5);
+      for (const it of world.items) {
+        if (it.collected) continue;
+        if (it.kind === 'sigil' && !game.sigils?.includes(it.sigilId)) zdot(it.x, it.y, '#ff78d4', 7);
+        else if (it.kind === 'relic') zdot(it.x, it.y, '#ff9d26', 6);
+      }
+      if (game.coreShard && !game.coreShard.collected) {
+        zdot(game.coreShard.x, game.coreShard.y, '#fff5a1', Math.floor(time * 6) % 2 === 0 ? 8 : 6);
+      }
+      zdot(game.player.x, game.player.y, Math.floor(time * 10) % 2 === 0 ? '#ffffff' : '#ff4d4d', 8);
+
+      ctx.font = '5.5px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(12,15,23,0.85)';
+      ctx.fillRect(zx + 6, zy + 4, zw - 12, 12);
+      ctx.fillStyle = '#7beaff';
+      ctx.fillText(`SECTOR VIEW (ZOOM)`, zx + zw / 2, zy + 13, zw - 16);
     }
 
     const dot = (wx, wy, col, sz = 4) => {
@@ -1995,7 +2178,7 @@ export class GameRenderer {
       for (const pt of world.portals) dot(pt.x, pt.y - 24, pt.color || '#c978ff', 4);
     }
     for (const cp of world.checkpoints) dot(cp.x, cp.y - 16, cp.active ? '#73e08f' : '#6c7791', 5);
-    for (const chst of world.chests) if (!chst.opened) dot(chst.x, chst.y - 16, '#ffd866', 4);
+    for (const chst of world.chests) if (!chst.opened) dot(chst.x, chst.y - 16, '#ffd866', 3);
     for (const it of world.items) {
       if (it.collected) continue;
       if (it.kind === 'sigil' && !game.sigils?.includes(it.sigilId)) dot(it.x, it.y, '#ff78d4', 6);
@@ -2006,9 +2189,10 @@ export class GameRenderer {
     }
     dot(game.player.x, game.player.y, Math.floor(time * 10) % 2 === 0 ? '#ffffff' : '#ff4d4d', 7);
 
+    ctx.textAlign = 'center';
     ctx.font = '5.5px "Press Start 2P", monospace';
     ctx.fillStyle = '#bdb3a2';
-    ctx.fillText(mw < 220 ? '●YOU ■WARP ◆SIG ○PTL' : '● YOU  ■ WARP  ◆ SIGIL  ★ RELIC  ○ PORTAL', ox + mw / 2, oy + mh + 16, fw - 10);
+    ctx.fillText(fw < 250 ? '●YOU ■WARP ◆SIG ★REL' : '● YOU  ■ WARP  ◆ SIGIL  ★ RELIC  ○ PORTAL  □ LOW-G', fx + fw / 2, oy + mh + 16, fw - 12);
     ctx.restore();
   }
 
