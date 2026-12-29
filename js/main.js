@@ -1,21 +1,21 @@
 import {
-  T, TILE, WORLD_COLS, WORLD_ROWS, isSolidTile, isBreakableTile,
+  T, TILE, WORLD_COLS, WORLD_ROWS, CORE_ARENA_TRIGGER_ROW, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
   UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, DIFFICULTIES,
-} from './config.js?v=14';
-import { sfx } from './audio.js?v=14';
-import { music } from './music.js?v=14';
-import { loadSprites } from './sprites.js?v=14';
+} from './config.js?v=15';
+import { sfx } from './audio.js?v=15';
+import { music } from './music.js?v=15';
+import { loadSprites } from './sprites.js?v=15';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=14';
-import { ParticleSystem } from './particles.js?v=14';
-import { buildWorld } from './level.js?v=14';
-import { InputManager } from './input.js?v=14';
-import { GameRenderer } from './renderer.js?v=14';
-import { EventManager } from './events.js?v=14';
-import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=14';
+} from './storage.js?v=15';
+import { ParticleSystem } from './particles.js?v=15';
+import { buildWorld } from './level.js?v=15';
+import { InputManager } from './input.js?v=15';
+import { GameRenderer } from './renderer.js?v=15';
+import { EventManager } from './events.js?v=15';
+import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=15';
 
 const $ = (id) => document.getElementById(id);
 
@@ -257,15 +257,21 @@ class CoreDelverGame {
     this.campfireHealTimer = 0;
     this.saveDotTimer = 0;
     this.weaponToastTimer = 0;
+    this.secretsFound = Array.isArray(saveData.secretsFound) ? [...saveData.secretsFound] : [];
+    this.openedDoors = Array.isArray(saveData.openedDoors) ? [...saveData.openedDoors] : [];
+    this.portalsUsed = saveData.portalsUsed || 0;
+    this.springHealTimer = 0;
+    this.ventSfxTimer = 0;
+    this.portalCooldown = 0;
     this.tutorialDone = !!saveData.tutorialDone;
     this.tutorialStep = this.tutorialDone ? TUTORIAL_STEPS.length : 0;
     this.introSeen = !!saveData.introSeen;
     this.hintedRelic = saveData.hintedRelic || null;
 
-    // Determine spawn point from checkpoint
+    // Determine spawn point from live checkpoint lookup (safe across map expansions!)
     const cpObj = this.world.checkpoints.find((c) => c.id === this.checkpointId) || this.world.checkpoints[0];
-    const startX = saveData.checkpointX || cpObj.x;
-    const startY = (saveData.checkpointY || cpObj.y) - PHYSICS.playerH / 2 - 2;
+    const startX = cpObj.x;
+    const startY = cpObj.y - PHYSICS.playerH / 2 - 2;
 
     const maxHp = saveData.maxHp || 100;
     const maxEnergy = 100 + (this.upgrades.energy || 0) * 20;
@@ -324,6 +330,7 @@ class CoreDelverGame {
     }
 
     this.openSealGateIfReady();
+    this.applyDoorStates();
     // Refresh enemies with saved Ascension multiplier
     this.enemies = [];
     for (const sp of this.world.enemies) {
@@ -458,6 +465,9 @@ class CoreDelverGame {
       killsByKind: { ...this.killsByKind },
       milestonesReached: [...this.milestonesReached],
       maxStreak: this.maxStreak,
+      secretsFound: [...this.secretsFound],
+      openedDoors: [...this.openedDoors],
+      portalsUsed: this.portalsUsed || 0,
       tutorialDone: this.tutorialDone,
       introSeen: this.introSeen,
       placedTorches: this.placedTorches.map((t) => ({ x: t.x, y: t.y })),
@@ -936,9 +946,9 @@ class CoreDelverGame {
     $('pause-stats').innerHTML = this.buildStatBoxes([
       ['Depth', `${yToDepthMeters(this.player.y)}m`],
       ['LV / Sigils', `LV ${this.level} • ${this.sigils.length}/4`],
-      ['Armor / Crit', `-${armorPct}% / ${critPct}%`],
+      ['Secrets', `${this.secretsFound.length}/${this.world.secretRooms?.length || 10}`],
       ['Gold / Gems', `${this.gold} / ${this.gems}`],
-      ['Ascension', this.ascension > 0 ? `NG+${this.ascension}` : 'RUN 1'],
+      ['Armor / Crit', `-${armorPct}% / ${critPct}%`],
       ['Time', formatTime(this.playTimeSec)],
     ]);
     const rc = $('pause-relic-count');
@@ -1835,7 +1845,8 @@ class CoreDelverGame {
         this.particles.burst(p.x, p.y + p.h / 2, 5, '#c9baa2', 70, 0.22, 3, 220);
         // Bug Fix #1: 0.32s grace window after leaving a ladder prevents unfair slide-off fall damage!
         const recentLadder = (this.time - (p.lastLadderTime || -10)) < 0.32;
-        if (!this.peacefulMode && !recentLadder && !inWater && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
+        const recentVent = (this.time - (p.lastVentTime || -10)) < 0.48;
+        if (!this.peacefulMode && !recentLadder && !recentVent && !inWater && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
           const fDmg = Math.round(((fallSpeed - 700) / 10) * this.getDiffConfig().dmgMult);
           if (fDmg >= 6) {
             this.damagePlayer(fDmg, 0, -180);
@@ -2818,7 +2829,7 @@ class CoreDelverGame {
         }
         en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * stepDt));
       } else if (en.kind === 'core_golem') {
-        if (Math.abs(dx) < 1050 && p.y > 378 * TILE) {
+        if (Math.abs(dx) < 1050 && p.y > CORE_ARENA_TRIGGER_ROW * TILE) {
           activeBoss = en;
           this.updateBoss(en, dt, dx);
         }
@@ -2855,6 +2866,8 @@ class CoreDelverGame {
   updateBoss(b, dt, dx) {
     const ratio = b.hp / b.maxHp;
     const diff = this.getDiffConfig();
+    const minAddX = (this.world.arenaBounds?.minX || 39 * TILE) + TILE;
+    const maxAddX = (this.world.arenaBounds?.maxX || 109 * TILE) - TILE;
     b.phase = ratio < 0.33 ? 3 : ratio < 0.66 ? 2 : 1;
 
     if (b.phase >= 2 && !b.summonedP2) {
@@ -2862,10 +2875,10 @@ class CoreDelverGame {
       this.toast('CORE GOLEM ENRAGED!');
       this.shake(8);
       this.enemies.push(this.createEnemy({
-        id: 'boss_slime_1', kind: 'slime', summoned: true, x: b.x - 160, y: b.y, patrolMin: 20 * TILE, patrolMax: 88 * TILE,
+        id: 'boss_slime_1', kind: 'slime', summoned: true, x: b.x - 160, y: b.y, patrolMin: minAddX, patrolMax: maxAddX,
       }));
       this.enemies.push(this.createEnemy({
-        id: 'boss_slime_2', kind: 'slime', summoned: true, x: b.x + 160, y: b.y, patrolMin: 20 * TILE, patrolMax: 88 * TILE,
+        id: 'boss_slime_2', kind: 'slime', summoned: true, x: b.x + 160, y: b.y, patrolMin: minAddX, patrolMax: maxAddX,
       }));
     }
     if (b.phase >= 3 && !b.summonedP3) {
@@ -2873,7 +2886,7 @@ class CoreDelverGame {
       this.toast('PHASE III — CORE MELTDOWN!');
       this.shake(10);
       this.enemies.push(this.createEnemy({
-        id: 'boss_sal_p3', kind: 'salamander', summoned: true, x: b.x - 120, y: b.y, patrolMin: 20 * TILE, patrolMax: 88 * TILE,
+        id: 'boss_sal_p3', kind: 'salamander', summoned: true, x: b.x - 120, y: b.y, patrolMin: minAddX, patrolMax: maxAddX,
       }));
     }
 
@@ -3215,6 +3228,13 @@ class CoreDelverGame {
       this.player.maxHp += ch.rewardId;
       this.player.hp = this.player.maxHp;
       this.toast(`MAX HP +${ch.rewardId}! Full Heal!`);
+    } else if (ch.rewardType === 'treasure') {
+      const goldAmt = ch.rewardId || 200;
+      this.gold += goldAmt;
+      if (this.potions < 6) this.potions++;
+      if (this.elixirs < 4) this.elixirs++;
+      if (this.bombs < 10) this.bombs++;
+      this.toast(`💰 ${ch.label}: +${goldAmt}g + Supplies!`);
     }
     this.grantXp(45, ch.x, ch.y - 26);
     this.checkQuests();
@@ -3264,7 +3284,7 @@ class CoreDelverGame {
       }
     }
 
-    // Interactive Prompts (NPCs, Lore Tablets, Warp Elevators, Anvil)
+    // Interactive Prompts (NPCs, Lore Tablets, Warp Elevators, Paired Rune Portals, Anvil)
     const gpOn = !!this.input?.gamepad?.connected;
     const keyHint = (label) => gpOn ? `[Y] ${label}` : this.touchEnabled ? `TAP: ${label}` : `[F] ${label}`;
     if (this.world.npcs) {
@@ -3296,6 +3316,31 @@ class CoreDelverGame {
         }
       }
     }
+    if (!promptText && this.world.portals && (this.portalCooldown || 0) <= 0) {
+      for (const pt of this.world.portals) {
+        if (Math.hypot(p.x - pt.x, p.y - (pt.y - 24)) < 62) {
+          const dest = this.world.portals.find((o) => o.id === pt.pairId);
+          if (dest) {
+            promptText = `🌀 ${keyHint(`PORTAL → ${dest.label}`)}`;
+            promptAction = () => {
+              p.x = dest.x;
+              p.y = dest.y - p.h / 2 - 4;
+              p.vx = 0;
+              p.vy = 0;
+              p.invuln = 0.7;
+              this.portalCooldown = 0.8;
+              this.portalsUsed = (this.portalsUsed || 0) + 1;
+              this.snapCameraTo(p.x, p.y);
+              sfx.portal();
+              this.particles.ring(p.x, p.y, dest.color || '#c978ff', 68, 0.45, 4);
+              this.toast(`🌀 Warped to ${dest.label}!`);
+              this.unlockAchievement('a_portal');
+            };
+            break;
+          }
+        }
+      }
+    }
     if (!promptText) {
       for (const an of this.world.anvils) {
         if (Math.hypot(p.x - an.x, p.y - (an.y - 18)) < 68) {
@@ -3307,7 +3352,7 @@ class CoreDelverGame {
     }
     if (!promptText && this.sigils.length < 4 && !this.peacefulMode && this.world.sealGateTiles?.length) {
       const gateY = this.world.sealGateTiles[0].r * TILE;
-      const gateX = 53 * TILE;
+      const gateX = (this.world.sealGateLadderCol || 73) * TILE;
       if (Math.abs(p.y - gateY) < 110 && Math.abs(p.x - gateX) < 180) {
         promptText = `🔒 CORE SEAL: NEED ${this.sigils.length}/4 SIGILS`;
         promptAction = () => this.openCodex('quests');
@@ -3509,9 +3554,26 @@ class CoreDelverGame {
 
   openSealGateIfReady() {
     if (!this.world.sealGateTiles) return;
+    const ladderCol = this.world.sealGateLadderCol || 73;
     const open = this.sigils.length >= 4 || this.peacefulMode;
     for (const { c, r } of this.world.sealGateTiles) {
-      this.world.tiles[r * WORLD_COLS + c] = open ? (c === 53 ? T.LADDER : T.AIR) : T.SEAL_GATE;
+      this.world.tiles[r * WORLD_COLS + c] = open ? (c === ladderCol ? T.LADDER : T.AIR) : T.SEAL_GATE;
+    }
+  }
+
+  applyDoorStates() {
+    if (!this.world.doors) return;
+    for (const door of this.world.doors) {
+      const open = this.openedDoors.includes(door.id);
+      door.open = open;
+      for (const { c, r } of door.tiles) {
+        this.world.tiles[r * WORLD_COLS + c] = open ? T.AIR : T.DOOR_LOCKED;
+      }
+    }
+    if (this.world.plates) {
+      for (const pl of this.world.plates) {
+        if (this.openedDoors.includes(pl.doorId)) pl.pressed = true;
+      }
     }
   }
 
@@ -3592,6 +3654,8 @@ class CoreDelverGame {
     if (q.stat === 'relicCount') return this.relics.length;
     if (q.stat === 'sigilCount') return this.sigils.length;
     if (q.stat === 'loreCount') return this.loreFound.length;
+    if (q.stat === 'secretCount') return this.secretsFound.length;
+    if (q.stat === 'doorsOpened') return this.openedDoors.length;
     if (q.stat === 'coreCollected') return this.coreShard?.collected ? 1 : 0;
     return 0;
   }
@@ -3981,6 +4045,115 @@ class CoreDelverGame {
         }
       }
     }
+
+    // ==================== CORE DELVER 6.0 INTERACTIVE WORLD FEATURES ====================
+    // 1. Updraft Wind / Bubble / Thermal Vents (lift player & reset air jumps!)
+    if (this.world.vents) {
+      let inVent = false;
+      for (const v of this.world.vents) {
+        if (p.x >= v.x - 4 && p.x <= v.x + v.w + 4 && p.y + p.h / 2 >= v.y && p.y - p.h / 2 <= v.y + v.h) {
+          inVent = true;
+          p.lastVentTime = this.time;
+          p.groundPounding = false;
+          p.vy = Math.max(-440, p.vy - v.power * dt);
+          p.jumpsLeft = this.getMaxAirJumps();
+          if (Math.random() < 0.25) {
+            this.particles.burst(p.x + (Math.random() - 0.5) * 18, p.y + 12, 1, v.color, 95, 0.28, 3, -180);
+          }
+          break;
+        }
+      }
+      if (inVent) {
+        this.ventSfxTimer = (this.ventSfxTimer || 0) - dt;
+        if (this.ventSfxTimer <= 0) {
+          this.ventSfxTimer = 0.35;
+          sfx.windLift();
+        }
+      }
+    }
+
+    // 2. Animated Conveyor Belts (zip player fast across dungeon corridors!)
+    if (this.world.conveyors) {
+      for (const cv of this.world.conveyors) {
+        const feetY = p.y + p.h / 2;
+        if (p.grounded && p.x + p.w * 0.35 >= cv.x && p.x - p.w * 0.35 <= cv.x + cv.w &&
+          feetY >= cv.y - 6 && feetY <= cv.y + 14) {
+          p.x += cv.dir * cv.speed * dt;
+          this.resolveCollisionsX(p);
+        }
+      }
+    }
+
+    // 3. Healing Crystal Springs (restore HP & Energy when standing inside!)
+    if (this.world.springs) {
+      let inSpring = false;
+      for (const sp of this.world.springs) {
+        if (p.x >= sp.x - 8 && p.x <= sp.x + sp.w + 8 && Math.abs((p.y + p.h / 2) - (sp.y + 22)) < 26) {
+          inSpring = true;
+          p.energy = Math.min(p.maxEnergy, p.energy + 42 * dt);
+          break;
+        }
+      }
+      if (inSpring && p.hp < p.maxHp) {
+        this.springHealTimer = (this.springHealTimer || 0) + dt;
+        if (this.springHealTimer >= 0.75) {
+          this.springHealTimer = 0;
+          const amt = Math.min(18, p.maxHp - p.hp);
+          p.hp += amt;
+          sfx.springHeal();
+          this.particles.text(p.x, p.y - 34, `+${amt} HP`, '#6ef0dc', 13, 0.72);
+          this.particles.burst(p.x, p.y + 6, 4, '#6ef0dc', 90, 0.3, 3, -90);
+        }
+      } else if (!inSpring) {
+        this.springHealTimer = 0;
+      }
+    }
+
+    // 4. Pressure Plates & Locked Dungeon Doors!
+    if (this.world.plates && this.world.doors) {
+      for (const pl of this.world.plates) {
+        if (pl.pressed) continue;
+        if (Math.abs(p.x - pl.x) < 28 && Math.abs((p.y + p.h / 2) - pl.y) < 18) {
+          pl.pressed = true;
+          if (!this.openedDoors.includes(pl.doorId)) this.openedDoors.push(pl.doorId);
+          sfx.plateClick();
+          sfx.doorOpen();
+          this.applyDoorStates();
+          const door = this.world.doors.find((d) => d.id === pl.doorId);
+          if (door && door.tiles.length) {
+            const first = door.tiles[0];
+            this.particles.burst((first.c + 0.5) * TILE, (first.r + 2) * TILE, 18, pl.color, 210, 0.55, 4, 240);
+          }
+          this.shake(7);
+          this.grantXp(45, pl.x, pl.y - 24);
+          this.unlockAchievement('a_vault');
+          this.toast('🚪 RUNE DOOR UNLOCKED!');
+          this.checkQuests();
+          this.autoSave();
+        }
+      }
+    }
+
+    // 5. Hidden Secret Room Discovery!
+    if (this.world.secretRooms) {
+      for (const sr of this.world.secretRooms) {
+        if (this.secretsFound.includes(sr.id)) continue;
+        if (p.x >= sr.x && p.x <= sr.x + sr.w && p.y >= sr.y && p.y <= sr.y + sr.h) {
+          this.secretsFound.push(sr.id);
+          this.gold += sr.rewardGold || 80;
+          this.grantXp(60, p.x, p.y - 30);
+          sfx.secretFound();
+          this.particles.ring(p.x, p.y, '#73e08f', 78, 0.45, 4);
+          this.toast(`🕵 SECRET FOUND: ${sr.name}! (+${sr.rewardGold || 80}g)`);
+          this.unlockAchievement('a_secret1');
+          if (this.secretsFound.length >= 5) this.unlockAchievement('a_secret5');
+          this.checkQuests();
+          this.autoSave();
+        }
+      }
+    }
+
+    if (this.portalCooldown > 0) this.portalCooldown = Math.max(0, this.portalCooldown - dt);
   }
 }
 

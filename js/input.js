@@ -1,5 +1,5 @@
 // Unified Keyboard + Mouse + iOS-safe Multi-Touch + Hardware Gamepad/Arcade Joystick input manager
-import { GamepadManager } from './gamepad.js?v=14';
+import { GamepadManager } from './gamepad.js?v=15';
 
 export class InputManager {
   constructor() {

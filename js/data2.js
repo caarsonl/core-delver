@@ -90,6 +90,8 @@ export const QUESTS = [
   { id: 'q_sig4', name: 'Keymaster', desc: 'Gather all 4 Ancient Sigils', target: 4, rewardGold: 350, rewardXp: 350, stat: 'sigilCount' },
   { id: 'q_relics12', name: 'Grand Curator', desc: 'Discover 12 Ancient Relics', target: 12, rewardGold: 380, rewardXp: 380, stat: 'relicCount' },
   { id: 'q_lore', name: 'Chronicler', desc: 'Read 5 Lore Tablets', target: 5, rewardGold: 200, rewardXp: 200, stat: 'loreCount' },
+  { id: 'q_secret', name: 'Secret Seeker', desc: 'Discover 3 hidden secret rooms', target: 3, rewardGold: 220, rewardXp: 220, stat: 'secretCount' },
+  { id: 'q_vault', name: 'Vault Breaker', desc: 'Unlock a pressure-plate dungeon door', target: 1, rewardGold: 160, rewardXp: 160, stat: 'doorsOpened' },
   { id: 'q_core', name: 'Heart of Earth', desc: 'Claim the Earth Core Shard at 6,371m', target: 1, rewardGold: 500, rewardXp: 500, stat: 'coreCollected' },
 ];
 
@@ -102,7 +104,11 @@ export const ACHIEVEMENTS = [
   { id: 'a_parry', icon: '🛡', name: 'Deflector', desc: 'Parry an enemy projectile' },
   { id: 'a_demo', icon: '🧨', name: 'Demolitionist', desc: 'Throw TNT Dynamite' },
   { id: 'a_torch', icon: '🕯', name: 'Lightbringer', desc: 'Place a Torch underground' },
-  { id: 'a_camp', icon: '🔥', name: 'Warm Campfire', desc: 'Heal beside the Surface Campfire' },
+  { id: 'a_camp', icon: '🔥', name: 'Warm Campfire', desc: 'Heal beside a Sanctuary Campfire' },
+  { id: 'a_secret1', icon: '🕵', name: 'Hidden Path', desc: 'Discover a secret room or shortcut' },
+  { id: 'a_secret5', icon: '💎', name: 'Treasure Hunter', desc: 'Discover 5 secret rooms' },
+  { id: 'a_portal', icon: '🌀', name: 'Portal Hopper', desc: 'Travel through a linked Rune Portal' },
+  { id: 'a_vault', icon: '🚪', name: 'Dungeon Delver', desc: 'Unlock a pressure-plate Dungeon Door' },
   { id: 'a_lore', icon: '📜', name: 'Scholar', desc: 'Read an Expedition Lore Tablet' },
   { id: 'a_elixir', icon: '🧪', name: 'Speed Freak', desc: 'Drink an Elixir of Speed' },
   { id: 'a_level', icon: '⭐', name: 'Seasoned Delver', desc: 'Reach Explorer Level 5' },

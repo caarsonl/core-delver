@@ -2129,7 +2129,8 @@ body.map-open #touch-controls,
 body.map-open #hud-alerts,
 body.map-open #quest-pill,
 body.map-open #context-prompt,
-body.map-open #biome-banner {
+body.map-open #biome-banner,
+body.map-open #toast-container {
   display: none !important;
 }
 .qi-btn.active {

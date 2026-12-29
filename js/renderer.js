@@ -1,8 +1,8 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=14';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=14';
-import { buildTileAtlas } from './tileatlas.js?v=14';
-import { NPCS } from './data2.js?v=14';
-import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=14';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, CORE_ARENA_TRIGGER_ROW, MAX_DEPTH_M, STRATA_ROWS, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=15';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=15';
+import { buildTileAtlas } from './tileatlas.js?v=15';
+import { NPCS } from './data2.js?v=15';
+import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=15';
 
 export class GameRenderer {
   constructor() {
@@ -58,9 +58,9 @@ export class GameRenderer {
     }
 
     // Core Arena giant pixel-art pulsing sun core sphere
-    if (r1 >= 378) {
-      const cx = Math.round(54.5 * TILE);
-      const cy = Math.round(390 * TILE);
+    if (r1 >= CORE_ARENA_TRIGGER_ROW) {
+      const cx = Math.round(world.coreShardSpot.x);
+      const cy = Math.round((CORE_ROW - 6) * TILE);
       const pulse = Math.round(Math.sin(time * 2.4) * 14);
       const rings = [
         [360 + pulse, 'rgba(130, 32, 10, 0.25)'],
@@ -176,6 +176,46 @@ export class GameRenderer {
       }
     }
 
+    // Updraft Wind Vents
+    if (world.vents) {
+      for (const v of world.vents) {
+        if (v.x + v.w < cam.x - 40 || v.x > cam.x + visW + 40 || v.y + v.h < cam.y - 40 || v.y > cam.y + visH + 40) continue;
+        this.drawVent(ctx, v, time);
+      }
+    }
+
+    // Conveyor Belts
+    if (world.conveyors) {
+      for (const cv of world.conveyors) {
+        if (cv.x + cv.w < cam.x - 40 || cv.x > cam.x + visW + 40 || cv.y < cam.y - 60 || cv.y > cam.y + visH + 60) continue;
+        this.drawConveyor(ctx, cv, time);
+      }
+    }
+
+    // Healing Crystal Springs
+    if (world.springs) {
+      for (const sp of world.springs) {
+        if (sp.x + sp.w < cam.x - 40 || sp.x > cam.x + visW + 40 || sp.y < cam.y - 60 || sp.y > cam.y + visH + 60) continue;
+        this.drawSpring(ctx, sp, time);
+      }
+    }
+
+    // Pressure Plates
+    if (world.plates) {
+      for (const pl of world.plates) {
+        if (pl.x < cam.x - 60 || pl.x > cam.x + visW + 60 || pl.y < cam.y - 60 || pl.y > cam.y + visH + 60) continue;
+        this.drawPlate(ctx, pl, time);
+      }
+    }
+
+    // Paired Rune Portals
+    if (world.portals) {
+      for (const pt of world.portals) {
+        if (pt.x < cam.x - 80 || pt.x > cam.x + visW + 80 || pt.y < cam.y - 90 || pt.y > cam.y + visH + 90) continue;
+        this.drawPortal(ctx, pt, time);
+      }
+    }
+
     // Bounce Mushrooms
     if (world.mushrooms) {
       for (const m of world.mushrooms) {
@@ -207,7 +247,7 @@ export class GameRenderer {
     }
 
     // Ornate Core Altar pedestal + Core Shard
-    if (r1 >= 384) {
+    if (r1 >= CORE_ARENA_TRIGGER_ROW + 6) {
       this.drawCoreAltar(ctx, world.coreShardSpot.x, world.coreShardSpot.y, time, !(game.coreShard?.collected));
     }
     if (game.coreShard && !game.coreShard.collected) {
@@ -388,7 +428,7 @@ export class GameRenderer {
   }
 
   drawSurfaceGodRays(ctx, time) {
-    const sx = 52 * TILE;
+    const sx = 72 * TILE;
     const sway = Math.sin(time * 0.9) * 10;
     ctx.save();
     for (let i = 0; i < 3; i++) {
@@ -575,21 +615,21 @@ export class GameRenderer {
             ctx.fillRect(x, y, TILE, 6);
             const h = (c * 31 + r * 17) & 15;
             if (r > SURFACE_ROW + 2 && h === 0) {
-              if (r >= 191 && r < 249) {
+              if (r >= STRATA_ROWS.crystal && r < STRATA_ROWS.catacombs) {
                 ctx.fillStyle = '#3dcaf2';
                 ctx.fillRect(x + 18, y, 12, 10);
                 ctx.fillRect(x + 20, y + 10, 8, 8);
                 ctx.fillRect(x + 22, y + 18, 4, 6);
-              } else if (r >= 137 && r < 191) {
+              } else if (r >= STRATA_ROWS.fungal && r < STRATA_ROWS.crystal) {
                 ctx.fillStyle = '#b96bff';
                 ctx.fillRect(x + 18, y, 6, 14);
                 ctx.fillStyle = '#57f2b9';
                 ctx.fillRect(x + 20, y + 14, 4, 6);
-              } else if (r >= 83 && r < 137) {
+              } else if (r >= STRATA_ROWS.aquifer && r < STRATA_ROWS.fungal) {
                 ctx.fillStyle = '#5aaab8';
                 ctx.fillRect(x + 18, y, 10, 12);
                 ctx.fillRect(x + 20, y + 12, 6, 8);
-              } else if (r < 83) {
+              } else if (r < STRATA_ROWS.aquifer) {
                 ctx.fillStyle = '#5c4128';
                 ctx.fillRect(x + 16, y, 4, 16);
                 ctx.fillRect(x + 18, y + 16, 4, 10);
@@ -617,7 +657,7 @@ export class GameRenderer {
 
         const variants = this.atlas[t];
         if (variants) {
-          const img = (t === T.LAVA || t === T.WATER_TOP || t === T.SEAL_GATE)
+          const img = (t === T.LAVA || t === T.WATER_TOP || t === T.SEAL_GATE || t === T.DOOR_LOCKED)
             ? variants[animFrame]
             : variants[(c * 13 + r * 7) % variants.length];
           ctx.drawImage(img, x, y, TILE, TILE);
@@ -1672,6 +1712,21 @@ export class GameRenderer {
         punch(m.x, m.y - 26, 95, 'rgba(195, 125, 255, 0.08)');
       }
     }
+    if (world.springs) {
+      for (const sp of world.springs) {
+        punch(sp.x + sp.w / 2, sp.y - 8, Math.max(125, sp.w * 0.7), 'rgba(72, 232, 212, 0.14)');
+      }
+    }
+    if (world.portals) {
+      for (const pt of world.portals) {
+        punch(pt.x, pt.y - 32, 160 + Math.sin(time * 5 + pt.x) * 8, 'rgba(160, 130, 255, 0.15)');
+      }
+    }
+    if (world.plates) {
+      for (const pl of world.plates) {
+        punch(pl.x, pl.y - 10, 90, 'rgba(247, 195, 72, 0.12)');
+      }
+    }
     for (const it of world.items) {
       if (it.collected) continue;
       if (it.kind === 'sigil') punch(it.x, it.y, 155, 'rgba(255, 120, 212, 0.14)');
@@ -1689,7 +1744,7 @@ export class GameRenderer {
       if (!ch.opened) punch(ch.x, ch.y - 18, 125, 'rgba(255, 210, 92, 0.1)');
     }
     if (biome.id === 'core') {
-      punch(54.5 * TILE, 390 * TILE, 760, 'rgba(255, 128, 32, 0.16)');
+      punch(world.coreShardSpot.x, (CORE_ROW - 6) * TILE, 760, 'rgba(255, 128, 32, 0.16)');
     }
 
     ctx.drawImage(this.lightCanvas, 0, 0, w, h);
@@ -1727,7 +1782,7 @@ export class GameRenderer {
       ctx.fillStyle = segColors[i];
       ctx.fillRect(gx - 4, Math.round(gy0 + i * segH + 1), 8, Math.max(2, Math.floor(segH - 2)));
     }
-    const py = Math.round(gy0 + Math.max(0, Math.min(1, depthM / 6371)) * (gh - 8));
+    const py = Math.round(gy0 + Math.max(0, Math.min(1, depthM / MAX_DEPTH_M)) * (gh - 8));
     ctx.fillStyle = '#000';
     ctx.fillRect(gx - 10, py - 2, 20, 10);
     ctx.fillStyle = '#fff5c8';
@@ -1858,7 +1913,7 @@ export class GameRenderer {
     const availW = Math.max(140, (safeRight - safeLeft) - frameSide * 2);
 
     // Keep crisp readable map proportions while fitting strictly inside the safe zone
-    const maxMapW = Math.min(availW, Math.round(availH * 0.68), 420);
+    const maxMapW = Math.min(availW, Math.round(availH * 0.72), 460);
     const mh = Math.min(availH, Math.round(maxMapW / 0.52), 560);
     const mw = Math.min(maxMapW, Math.max(140, Math.round(mh * 0.58)));
     const ox = Math.round((safeLeft + safeRight - mw) / 2);
@@ -1893,15 +1948,16 @@ export class GameRenderer {
         if (t === T.AIR) {
           ctx.fillStyle =
             r < SURFACE_ROW ? '#3e7db8' :
-            r < 83 ? '#29201a' :
-            r < 137 ? '#143845' :
-            r < 191 ? '#291740' :
-            r < 249 ? '#152e40' :
-            r < 303 ? '#362a1d' :
-            r < 359 ? '#331510' : '#4a1b0e';
+            r < STRATA_ROWS.aquifer ? '#29201a' :
+            r < STRATA_ROWS.fungal ? '#143845' :
+            r < STRATA_ROWS.crystal ? '#291740' :
+            r < STRATA_ROWS.catacombs ? '#152e40' :
+            r < STRATA_ROWS.mantle ? '#362a1d' :
+            r < STRATA_ROWS.core ? '#331510' : '#4a1b0e';
         } else if (t === T.LAVA) ctx.fillStyle = '#ff6b1c';
         else if (t === T.WATER_TOP) ctx.fillStyle = '#4ad7f7';
         else if (t === T.SEAL_GATE) ctx.fillStyle = '#ff78d4';
+        else if (t === T.DOOR_LOCKED) ctx.fillStyle = '#ffe066';
         else if (t === T.MYTHRIL_ORE) ctx.fillStyle = '#62c4ff';
         else if (t === T.GOLD_ORE || t === T.COPPER_ORE) ctx.fillStyle = '#f4b93b';
         else if (t === T.GEM_ORE) ctx.fillStyle = '#4ad7f7';
@@ -1912,11 +1968,32 @@ export class GameRenderer {
       }
     }
 
+    // Discovered secret rooms highlighted with soft emerald border
+    if (world.secretRooms && game.secretsFound?.length) {
+      ctx.strokeStyle = 'rgba(115, 224, 143, 0.75)';
+      ctx.lineWidth = 1;
+      for (const sr of world.secretRooms) {
+        if (!game.secretsFound.includes(sr.id)) continue;
+        ctx.strokeRect(
+          ox + (sr.x / TILE) * cw,
+          oy + (sr.y / TILE) * ch,
+          Math.max(4, (sr.w / TILE) * cw),
+          Math.max(3, (sr.h / TILE) * ch)
+        );
+      }
+    }
+
     const dot = (wx, wy, col, sz = 4) => {
       ctx.fillStyle = col;
       ctx.fillRect(Math.round(ox + (wx / TILE) * cw - sz / 2), Math.round(oy + (wy / TILE) * ch - sz / 2), sz, sz);
     };
 
+    if (world.springs) {
+      for (const sp of world.springs) dot(sp.x + sp.w / 2, sp.y, '#45e6d3', 3);
+    }
+    if (world.portals) {
+      for (const pt of world.portals) dot(pt.x, pt.y - 24, pt.color || '#c978ff', 4);
+    }
     for (const cp of world.checkpoints) dot(cp.x, cp.y - 16, cp.active ? '#73e08f' : '#6c7791', 5);
     for (const chst of world.chests) if (!chst.opened) dot(chst.x, chst.y - 16, '#ffd866', 4);
     for (const it of world.items) {
@@ -1931,7 +2008,7 @@ export class GameRenderer {
 
     ctx.font = '5.5px "Press Start 2P", monospace';
     ctx.fillStyle = '#bdb3a2';
-    ctx.fillText(mw < 220 ? '●YOU ■WARP ◆SIG ★REL' : '● YOU  ■ WARP  ◆ SIGIL  ★ RELIC', ox + mw / 2, oy + mh + 16);
+    ctx.fillText(mw < 220 ? '●YOU ■WARP ◆SIG ○PTL' : '● YOU  ■ WARP  ◆ SIGIL  ★ RELIC  ○ PORTAL', ox + mw / 2, oy + mh + 16, fw - 10);
     ctx.restore();
   }
 
@@ -2042,5 +2119,134 @@ export class GameRenderer {
       ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
       ctx.restore();
     }
+  }
+
+  // ==================== CORE DELVER 6.0 WORLD FEATURES ====================
+  drawVent(ctx, v, time) {
+    ctx.save();
+    // Base grate on floor
+    ctx.fillStyle = '#1b1f2b';
+    ctx.fillRect(Math.round(v.x), Math.round(v.y + v.h - 10), Math.round(v.w), 10);
+    ctx.fillStyle = v.color;
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(Math.round(v.x + 4), Math.round(v.y + v.h - 8), Math.round(v.w - 8), 4);
+    // Rising wind / bubble / thermal streaks
+    const cols = Math.max(2, Math.floor(v.w / 24));
+    for (let i = 0; i < cols; i++) {
+      const sx = Math.round(v.x + 8 + i * ((v.w - 16) / Math.max(1, cols - 1)));
+      for (let s = 0; s < 4; s++) {
+        const prog = ((time * 1.45 + s * 0.25 + i * 0.17) % 1);
+        const sy = Math.round(v.y + v.h - prog * v.h);
+        const hLen = Math.min(26, Math.round(12 + prog * 14));
+        ctx.globalAlpha = (1 - prog) * 0.55;
+        ctx.fillStyle = v.color;
+        ctx.fillRect(sx - 2, sy - hLen, 4, hLen);
+      }
+    }
+    ctx.globalAlpha = 0.10;
+    ctx.fillStyle = v.color;
+    ctx.fillRect(Math.round(v.x), Math.round(v.y), Math.round(v.w), Math.round(v.h));
+    ctx.restore();
+  }
+
+  drawConveyor(ctx, cv, time) {
+    const x = Math.round(cv.x);
+    const y = Math.round(cv.y);
+    const w = Math.round(cv.w);
+    const h = Math.round(cv.h);
+    ctx.save();
+    // Iron rail base
+    ctx.fillStyle = '#141722';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#3b4254';
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    // Moving amber chevron treads showing exact belt direction!
+    const step = 22;
+    const shift = (((time * 72 * cv.dir) % step) + step) % step;
+    ctx.fillStyle = '#f7c348';
+    for (let px = shift - step; px < w; px += step) {
+      const bx = x + Math.round(px);
+      if (bx < x + 2 || bx > x + w - 8) continue;
+      ctx.fillRect(bx, y + 3, 6, 3);
+      ctx.fillRect(bx + (cv.dir > 0 ? 3 : -3), y + 6, 6, 3);
+    }
+    // End rollers
+    ctx.fillStyle = '#7e88a3';
+    ctx.fillRect(x + 1, y + 1, 6, h - 2);
+    ctx.fillRect(x + w - 7, y + 1, 6, h - 2);
+    ctx.restore();
+  }
+
+  drawSpring(ctx, sp, time) {
+    const x = Math.round(sp.x);
+    const y = Math.round(sp.y);
+    const w = Math.round(sp.w);
+    ctx.save();
+    ctx.fillStyle = '#0d2633';
+    ctx.fillRect(x - 2, y + 4, w + 4, 20);
+    ctx.fillStyle = sp.color;
+    ctx.globalAlpha = 0.65;
+    ctx.fillRect(x, y + 6, w, 16);
+    // Sparkling surface shimmer & rising heal pixels
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = '#e8ffff';
+    for (let i = 0; i < Math.floor(w / 24); i++) {
+      const sx = x + 6 + i * 24;
+      const wave = Math.round(Math.sin(time * 5 + i) * 2);
+      ctx.fillRect(sx, y + 4 + wave, 14, 3);
+      const by = Math.round(((time * 24 + i * 17) % 34));
+      ctx.fillStyle = '#a8ffdc';
+      ctx.fillRect(sx + 4, y - by, 4, 4);
+      ctx.fillStyle = '#e8ffff';
+    }
+    ctx.fillStyle = '#b5fff4';
+    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('♥ HEAL', x + w / 2, y - 10 + Math.round(Math.sin(time * 3) * 2));
+    ctx.restore();
+  }
+
+  drawPlate(ctx, pl, time) {
+    const x = Math.round(pl.x);
+    const y = Math.round(pl.y);
+    ctx.save();
+    const h = pl.pressed ? 5 : 10;
+    ctx.fillStyle = '#18141c';
+    ctx.fillRect(x - 22, y - h, 44, h);
+    ctx.fillStyle = pl.pressed ? '#6be09a' : pl.color;
+    ctx.fillRect(x - 18, y - h + 2, 36, Math.max(3, h - 2));
+    if (!pl.pressed) {
+      const pulse = Math.sin(time * 6) * 2;
+      ctx.fillStyle = '#fff5b8';
+      ctx.font = '6px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('DOOR', x, y - 18 + Math.round(pulse));
+    }
+    ctx.restore();
+  }
+
+  drawPortal(ctx, pt, time) {
+    const x = Math.round(pt.x);
+    const y = Math.round(pt.y);
+    const pulse = Math.sin(time * 6 + x) * 3;
+    ctx.save();
+    // Stone rune frame
+    ctx.fillStyle = '#12101a';
+    ctx.fillRect(x - 26, y - 66, 52, 66);
+    ctx.fillStyle = '#48425e';
+    ctx.fillRect(x - 22, y - 62, 44, 62);
+    // Swirling energy core
+    ctx.fillStyle = pt.color;
+    ctx.globalAlpha = 0.78;
+    ctx.fillRect(x - 16, y - 54, 32, 50);
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(x - Math.round(8 + pulse), y - Math.round(42 + pulse * 0.5), Math.round(16 + pulse * 2), 26);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = pt.color;
+    ctx.font = '6px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(pt.label || 'PORTAL', x, y - 72 + Math.round(Math.sin(time * 4) * 2));
+    ctx.restore();
   }
 }

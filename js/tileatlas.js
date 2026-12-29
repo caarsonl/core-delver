@@ -1,4 +1,4 @@
-import { T } from './config.js?v=14';
+import { T } from './config.js?v=15';
 
 // Handcrafted 24x24 native pixel-art tiles (drawn with imageSmoothingEnabled=false at 48x48 = crisp 2x classic pixels!)
 const P = 24;
@@ -531,6 +531,21 @@ function buildSealGate(frame = 0) {
   return c;
 }
 
+function buildLockedDoor(frame = 0) {
+  const { c, ctx } = makeCanvas();
+  px(ctx, 0, 0, P, P, '#1f1b24');
+  px(ctx, 1, 1, P - 2, P - 2, '#3d3345');
+  // Iron rivets & heavy crossbars
+  px(ctx, 2, 3, P - 4, 3, '#6b6278');
+  px(ctx, 2, P - 6, P - 4, 3, '#6b6278');
+  px(ctx, 10, 1, 4, P - 2, '#574e63');
+  const glow = frame === 0 ? '#f7c348' : '#ffe88a';
+  px(ctx, 9, 9, 6, 6, '#1a1220');
+  px(ctx, 10, 10, 4, 4, glow);
+  px(ctx, 11, 11, 2, 2, '#fff9d6');
+  return c;
+}
+
 export function buildTileAtlas() {
   return {
     [T.DIRT]: [buildDirt(0), buildDirt(1)],
@@ -556,6 +571,7 @@ export function buildTileAtlas() {
     [T.LAVA]: [buildLava(0), buildLava(1)],
     [T.WATER_TOP]: [buildWater(0), buildWater(1)],
     [T.SEAL_GATE]: [buildSealGate(0), buildSealGate(1)],
+    [T.DOOR_LOCKED]: [buildLockedDoor(0), buildLockedDoor(1)],
     cracks: [buildCrackOverlay(1), buildCrackOverlay(2), buildCrackOverlay(3)],
   };
 }

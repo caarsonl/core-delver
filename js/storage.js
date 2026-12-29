@@ -127,6 +127,10 @@ export function createEmptySave() {
     killsByKind: {},
     milestonesReached: [],
     maxStreak: 0,
+    // Core Delver 6.0 World Expansion tracking
+    secretsFound: [],
+    openedDoors: [],
+    portalsUsed: 0,
   };
 }
 

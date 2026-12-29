@@ -357,6 +357,38 @@ class SoundEngine {
     this.playNoise(0.05, 0.08, 1900);
     this.playTone(380, 0.05, 'square', 0.06, -160);
   }
+
+  plateClick() {
+    this.playNoise(0.06, 0.09, 980);
+    this.playTone(260, 0.08, 'triangle', 0.09, 120);
+  }
+
+  doorOpen() {
+    this.playNoise(0.35, 0.16, 280);
+    this.playTone(110, 0.32, 'sawtooth', 0.1, 75);
+    this.playTone(587, 0.18, 'triangle', 0.08, 120, 0.18);
+  }
+
+  portal() {
+    [330, 494, 659, 988, 1318].forEach((f, i) => {
+      this.playTone(f, 0.18, 'sine', 0.08, 120, i * 0.045);
+    });
+  }
+
+  secretFound() {
+    [523, 659, 784, 1046, 1318].forEach((f, i) => {
+      this.playTone(f, 0.22, 'triangle', 0.11, 0, i * 0.07);
+    });
+  }
+
+  springHeal() {
+    this.playTone(620, 0.12, 'sine', 0.05, 220);
+    this.playTone(930, 0.14, 'sine', 0.04, 180, 0.05);
+  }
+
+  windLift() {
+    this.playNoise(0.14, 0.05, 1350);
+  }
 }
 
 export const sfx = new SoundEngine();

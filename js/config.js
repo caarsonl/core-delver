@@ -1,9 +1,21 @@
 export const TILE = 48;
-export const WORLD_COLS = 108;
-export const WORLD_ROWS = 420; // 420 * 48 = 20,160px tall (~2.5x deeper than 2.0!)
+export const WORLD_COLS = 148; // Expanded +37% wider!
+export const WORLD_ROWS = 560; // 560 * 48 = 26,880px tall (~1.83x total area vs 5.0!)
 export const SURFACE_ROW = 10;
-export const CORE_ROW = 396;
+export const CORE_ROW = 534;
+export const CORE_ARENA_TRIGGER_ROW = 514;
 export const MAX_DEPTH_M = 6371; // Real Earth radius to the Inner Core!
+
+// Single source of truth for biome row boundaries (aligned with BIOMES minDepth!)
+export const STRATA_ROWS = {
+  caverns: 43,    // ~401m
+  aquifer: 109,   // ~1,204m
+  fungal: 183,    // ~2,103m
+  crystal: 257,   // ~3,003m
+  catacombs: 335, // ~3,951m
+  mantle: 409,    // ~4,851m
+  core: 487,      // ~5,800m
+};
 
 export function rowToDepthMeters(row) {
   const raw = ((row - SURFACE_ROW) / (CORE_ROW - SURFACE_ROW)) * MAX_DEPTH_M;
@@ -41,6 +53,7 @@ export const T = {
   COPPER_ORE: 22,   // early breakable ore
   MYTHRIL_ORE: 23,  // deep high-value ore
   SEAL_GATE: 24,    // glowing Ancient Seal barrier (opens with 4 Sigils!)
+  DOOR_LOCKED: 25,  // dungeon rune door (opens via linked Pressure Plate!)
 };
 
 export function isSolidTile(t) {
@@ -50,7 +63,7 @@ export function isSolidTile(t) {
     t === T.BASALT || t === T.OBSIDIAN || t === T.CORE_STONE ||
     t === T.GOLD_ORE || t === T.GEM_ORE || t === T.LIMESTONE ||
     t === T.FUNGAL_ROCK || t === T.CATACOMB_BRICK || t === T.COPPER_ORE ||
-    t === T.MYTHRIL_ORE || t === T.SEAL_GATE
+    t === T.MYTHRIL_ORE || t === T.SEAL_GATE || t === T.DOOR_LOCKED
   );
 }
 
