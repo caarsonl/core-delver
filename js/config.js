@@ -397,9 +397,65 @@ export const ENEMY_STATS = {
     name: 'MAGMA DRAKE', spriteKind: 'salamander', hp: 1050, damage: 36, gold: 260, speed: 170,
     w: 88, h: 52, fly: false, miniboss: true, sigil: 'ember', scale: 1.88, tint: 'saturate(1.7) contrast(1.12)',
   },
-  // Final Boss!
+  // Legacy Final Boss stats (kept for save safety)
   core_golem: {
     name: 'CORE GOLEM', spriteKind: 'core_golem', hp: 2200, damage: 38, gold: 500, speed: 132,
     w: 96, h: 112, fly: false, boss: true, scale: 2.34,
   },
+  // Core Delver 7.5 Ultimate 4-Stage Final Boss!
+  core_sovereign: {
+    name: 'OBSIDIAN TITAN', spriteKind: 'core_sovereign', hp: 3600, damage: 38, gold: 1000, speed: 148,
+    w: 104, h: 118, fly: false, boss: true, scale: 1.0,
+  },
 };
+
+export const BOSS_STAGES = [
+  {
+    phase: 1,
+    name: 'OBSIDIAN TITAN',
+    badge: 'STAGE I/IV',
+    toast: 'STAGE I — OBSIDIAN TITAN AWAKENS!',
+    fly: false,
+    w: 104,
+    h: 118,
+    color: '#ff8a2b',
+    border: '#ff7b29',
+    barGrad: 'repeating-linear-gradient(to bottom, #ffbf47 0px, #ffbf47 4px, #d9461a 4px, #d9461a 14px)',
+  },
+  {
+    phase: 2,
+    name: 'DYNAMO WYRM',
+    badge: 'STAGE II/IV',
+    toast: '⚡ STAGE II — DYNAMO WYRM EMERGES!',
+    fly: true,
+    w: 118,
+    h: 82,
+    color: '#4ce8ff',
+    border: '#4ce8ff',
+    barGrad: 'repeating-linear-gradient(to bottom, #8ef5ff 0px, #8ef5ff 4px, #1b8cc2 4px, #1b8cc2 14px)',
+  },
+  {
+    phase: 3,
+    name: 'CINDER SERAPH',
+    badge: 'STAGE III/IV',
+    toast: '🔥 STAGE III — CINDER SERAPH ASCENDS!',
+    fly: true,
+    w: 122,
+    h: 108,
+    color: '#ff5268',
+    border: '#ff4d6d',
+    barGrad: 'repeating-linear-gradient(to bottom, #ffe066 0px, #ffe066 4px, #e02f4b 4px, #e02f4b 14px)',
+  },
+  {
+    phase: 4,
+    name: 'ASTRAL SINGULARITY',
+    badge: 'STAGE IV/IV',
+    toast: '🌌 FINAL STAGE IV — ASTRAL SINGULARITY!',
+    fly: true,
+    w: 112,
+    h: 112,
+    color: '#ca9eff',
+    border: '#ca9eff',
+    barGrad: 'repeating-linear-gradient(to bottom, #fff2a6 0px, #fff2a6 4px, #8d42ff 4px, #8d42ff 14px)',
+  },
+];

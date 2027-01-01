@@ -72,7 +72,7 @@ export const NPCS = {
     dialog: [
       "Welcome to the Cinder Citadel at 11,000 meters. Ancient builders raised these iron bastions around the core.",
       "Twin pressure-plate Rune Doors seal the Citadel Armory & Heart Vault — step on the floor runes to unlock them!",
-      "Below lies the starlit Temporal Abyss, and then the 4-Sigil Gate at 13,600m leading to the Core Golem!",
+      "Below lies the starlit Temporal Abyss, and at 15,000m sleeps the 4-Stage EARTHHEART SOVEREIGN!",
     ],
   },
 };
@@ -87,7 +87,7 @@ export const LORE_TABLETS = [
   { id: 'lore_7', title: 'Log #7: Gilded Kings', biome: 'Forgotten Catacombs', text: 'Long ago, subterranean engineers built the Catacomb trials and sealed Mythril ore within its crypts.' },
   { id: 'lore_8', title: 'Log #8: Star Rail', biome: 'Forgotten Catacombs', text: 'Our expedition recovered schematics for the Rune Railgun, capable of piercing straight through solid stone.' },
   { id: 'lore_9', title: 'Log #9: Magma Crossings', biome: 'Volcanic Mantle', text: 'Obsidian islands hover above molten rivers. Thermal geysers and crumbling bridges test every explorer.' },
-  { id: 'lore_10', title: 'Log #10: Heart of Earth', biome: 'The Inner Core', text: 'Beyond the 4-Sigil Gate at 13,600m waits the Core Golem and the radiant Core Shard. Fight bravely — or slip past unseen.' },
+  { id: 'lore_10', title: 'Log #10: The Four Forms', biome: 'The Inner Core', text: 'At 15,000m sleeps the Earthheart Sovereign — shifting from Obsidian Titan to Dynamo Wyrm, Cinder Seraph, and Astral Singularity!' },
   { id: 'lore_11', title: 'Log #11: Iron Ocean', biome: 'Outer Core Sea', text: 'At 8,400m the basalt gives way to a churning ocean of molten iron crossed by screaming thermal super-vents.' },
   { id: 'lore_12', title: 'Log #12: Magnetic Heart', biome: 'Dynamo Rift', text: 'Spinning iron currents create a low-gravity anomaly at 9,700m, powering the planet’s protective shield.' },
   { id: 'lore_13', title: 'Log #13: Bastion of Cinders', biome: 'Cinder Citadel', text: 'Nobody knows which ancient civilization riveted the Cinder Citadel into the molten deep — only that their rune gates still hum.' },
@@ -152,6 +152,8 @@ export const ACHIEVEMENTS = [
   { id: 'a_mb1', icon: '🐹', name: 'Mole Crusher', desc: 'Defeat the Iron Mole King' },
   { id: 'a_mb2', icon: '🌊', name: 'Tide Breaker', desc: 'Defeat the Tide Leviathan' },
   { id: 'a_relics', icon: '🧭', name: 'Relic Master', desc: 'Find all 20 Ancient Relics' },
+  { id: 'a_sovereign_p4', icon: '🌌', name: 'Singularity Witness', desc: 'Reach Stage IV of the Earthheart Sovereign' },
+  { id: 'a_sovereign', icon: '🔱', name: 'Sovereign Slayer', desc: 'Defeat all 4 forms of the Earthheart Sovereign' },
   { id: 'a_pacifist', icon: '🕊', name: 'Pacifist Path', desc: 'Reach the Core with 0 kills' },
   { id: 'a_core', icon: '☀', name: 'Core Conqueror', desc: 'Recover the Earth Core Shard' },
 ];
@@ -174,5 +176,5 @@ export const BESTIARY = [
   { kind: 'tide_slime', name: 'TIDE LEVIATHAN', biome: 'Sunken Aquifer (Mini-Boss)', tip: 'Giant leap slams & water orbs! Drops Tide Sigil.' },
   { kind: 'quartz_warden', name: 'QUARTZ WARDEN', biome: 'Crystal Grotto (Mini-Boss)', tip: 'Triple shockwaves! Drops Prism Sigil.' },
   { kind: 'magma_drake', name: 'MAGMA DRAKE', biome: 'Volcanic Mantle (Mini-Boss)', tip: 'Triple fireball volleys! Drops Ember Sigil.' },
-  { kind: 'core_golem', name: 'CORE GOLEM', biome: 'The Inner Core (Final Boss)', tip: 'Colossal 3-Phase guardian at 15,000m!' },
+  { kind: 'core_sovereign', name: 'EARTHHEART SOVEREIGN', biome: 'The Inner Core (Ultimate Boss)', tip: '4-Stage Boss at 15,000m: Obsidian Titan → Dynamo Wyrm → Cinder Seraph → Astral Singularity!' },
 ];

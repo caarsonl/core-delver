@@ -1,4 +1,4 @@
-import { T, TILE, WORLD_COLS, isSolidTile } from './config.js?v=16';
+import { T, TILE, WORLD_COLS, isSolidTile } from './config.js?v=17';
 
 export const EVENT_DEFS = {
   gold_rush: {

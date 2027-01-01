@@ -1,8 +1,9 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, CORE_ARENA_TRIGGER_ROW, MAX_DEPTH_M, STRATA_ROWS, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=16';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=16';
-import { buildTileAtlas } from './tileatlas.js?v=16';
-import { NPCS } from './data2.js?v=16';
-import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=16';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, CORE_ARENA_TRIGGER_ROW, MAX_DEPTH_M, STRATA_ROWS, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=17';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=17';
+import { buildTileAtlas } from './tileatlas.js?v=17';
+import { NPCS } from './data2.js?v=17';
+import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=17';
+import { drawUltimateBoss } from './boss_art.js?v=17';
 
 export class GameRenderer {
   constructor() {
@@ -305,7 +306,7 @@ export class GameRenderer {
     for (const en of game.enemies) {
       if (en.dead && en.deathTimer <= 0) continue;
       if (en.x < cam.x - 180 || en.x > cam.x + visW + 180 || en.y < cam.y - 180 || en.y > cam.y + visH + 180) continue;
-      this.drawEnemy(ctx, en, time);
+      this.drawEnemy(ctx, en, time, game.player);
     }
 
     // Active Player Attack FX
@@ -1470,7 +1471,7 @@ export class GameRenderer {
     this.drawItem(ctx, { kind: d.kind, x: d.x, y: d.y, bob: 0 }, time);
   }
 
-  drawEnemy(ctx, en, time) {
+  drawEnemy(ctx, en, time, player = null) {
     const sk = en.spriteKind || en.kind;
     const isFly = !!en.fly;
     const alpha = en.dead ? Math.max(0, en.deathTimer / (en.maxDeathTimer || 0.55)) : 1;
@@ -1489,7 +1490,9 @@ export class GameRenderer {
     }
 
     let bobY = 0;
-    if (hasCustomEnemyArt(en.kind)) {
+    if (en.kind === 'core_sovereign') {
+      drawUltimateBoss(ctx, en, time, alpha, player);
+    } else if (hasCustomEnemyArt(en.kind)) {
       drawCustomEnemy(ctx, en, time, alpha);
     } else {
       const isBat = sk === 'bat';
@@ -1681,6 +1684,32 @@ export class GameRenderer {
       ctx.fillRect(x - pr.r, y - pr.r, pr.r * 2, pr.r * 2);
       ctx.fillStyle = pr.parried ? '#ffffff' : '#ffe875';
       ctx.fillRect(x - Math.floor(pr.r / 2), y - Math.floor(pr.r / 2), pr.r, pr.r);
+    } else if (pr.kind === 'boss_volt') {
+      const flick = Math.floor(time * 22) % 2 === 0;
+      ctx.fillStyle = pr.parried ? 'rgba(255, 224, 102, 0.35)' : 'rgba(76, 232, 255, 0.35)';
+      this.fillPixelCircle(ctx, x, y, pr.r + 6, 4);
+      ctx.fillStyle = pr.parried ? '#ffe066' : (flick ? '#4ce8ff' : '#1fa8d9');
+      ctx.fillRect(x - pr.r, y - pr.r, pr.r * 2, pr.r * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 4, y - 4, 8, 8);
+    } else if (pr.kind === 'boss_meteor') {
+      ctx.fillStyle = 'rgba(255, 96, 36, 0.38)';
+      ctx.fillRect(x - 10, y - 26, 20, 26);
+      ctx.fillStyle = '#2b0b08';
+      ctx.fillRect(x - 12, y - 12, 24, 24);
+      ctx.fillStyle = pr.parried ? '#7be8ff' : '#ff5238';
+      ctx.fillRect(x - 10, y - 10, 20, 20);
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(x - 5, y - 5, 10, 10);
+    } else if (pr.kind === 'boss_star') {
+      const col = pr.parried ? '#7be8ff' : '#ca9eff';
+      ctx.fillStyle = 'rgba(150, 71, 255, 0.35)';
+      this.fillPixelCircle(ctx, x, y, pr.r + 5, 4);
+      ctx.fillStyle = col;
+      ctx.fillRect(x - pr.r, y - 4, pr.r * 2, 8);
+      ctx.fillRect(x - 4, y - pr.r, 8, pr.r * 2);
+      ctx.fillStyle = '#fff5b8';
+      ctx.fillRect(x - 4, y - 4, 8, 8);
     } else {
       ctx.fillStyle = pr.color || '#7be8ff';
       ctx.fillRect(x - 10, y - 4, 20, 8);
@@ -1706,14 +1735,28 @@ export class GameRenderer {
 
   drawBossBeam(ctx, beam, time) {
     ctx.save();
-    const h = 20 + (Math.floor(time * 24) % 2) * 6;
-    const x0 = beam.dir > 0 ? beam.x : beam.x - beam.len;
-    ctx.fillStyle = 'rgba(255, 110, 20, 0.85)';
-    ctx.fillRect(x0, beam.y - h, beam.len, h * 2);
-    ctx.fillStyle = '#ffbf3b';
-    ctx.fillRect(x0, beam.y - Math.round(h * 0.6), beam.len, Math.round(h * 1.2));
-    ctx.fillStyle = '#fffad6';
-    ctx.fillRect(x0, beam.y - 6, beam.len, 12);
+    const drawRay = (x0, len) => {
+      if (beam.telegraph) {
+        const blink = Math.floor(time * 22) % 2 === 0;
+        ctx.fillStyle = blink ? (beam.colorMid || '#ffe066') : 'rgba(255,255,255,0.45)';
+        ctx.fillRect(x0, beam.y - 3, len, 6);
+        return;
+      }
+      const h = 20 + (Math.floor(time * 24) % 2) * 6;
+      ctx.fillStyle = beam.colorOuter || 'rgba(255, 110, 20, 0.85)';
+      ctx.fillRect(x0, beam.y - h, len, h * 2);
+      ctx.fillStyle = beam.colorMid || '#ffbf3b';
+      ctx.fillRect(x0, beam.y - Math.round(h * 0.6), len, Math.round(h * 1.2));
+      ctx.fillStyle = beam.colorCore || '#fffad6';
+      ctx.fillRect(x0, beam.y - 6, len, 12);
+    };
+    if (beam.dual) {
+      drawRay(beam.x - beam.len, beam.len);
+      drawRay(beam.x, beam.len);
+    } else {
+      const x0 = beam.dir > 0 ? beam.x : beam.x - beam.len;
+      drawRay(x0, beam.len);
+    }
     ctx.restore();
   }
 

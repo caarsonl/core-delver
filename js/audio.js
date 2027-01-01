@@ -216,6 +216,29 @@ class SoundEngine {
     this.playNoise(0.38, 0.12, 1600);
   }
 
+  bossTransform() {
+    this.playNoise(0.55, 0.22, 320);
+    this.playTone(84, 0.55, 'sawtooth', 0.18, 180);
+    [330, 440, 587, 784, 1046].forEach((f, i) => {
+      this.playTone(f, 0.22, 'triangle', 0.11, 60, i * 0.08);
+    });
+  }
+
+  bossTeleport() {
+    this.playTone(980, 0.12, 'sine', 0.09, -520);
+    this.playTone(420, 0.16, 'triangle', 0.09, 640, 0.05);
+  }
+
+  zap() {
+    this.playTone(820, 0.11, 'square', 0.09, -460);
+    this.playNoise(0.08, 0.09, 2800);
+  }
+
+  fireball() {
+    this.playNoise(0.18, 0.13, 620);
+    this.playTone(210, 0.2, 'sawtooth', 0.11, -110);
+  }
+
   rung() {
     this.playNoise(0.032, 0.045, 540 + Math.random() * 140);
     this.playTone(170 + Math.random() * 45, 0.04, 'triangle', 0.04, -35);

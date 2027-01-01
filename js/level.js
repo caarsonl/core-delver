@@ -1,4 +1,4 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, STRATA_ROWS } from './config.js?v=16';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, STRATA_ROWS } from './config.js?v=17';
 
 export function buildWorld() {
   const tiles = new Uint8Array(WORLD_COLS * WORLD_ROWS);
@@ -1031,7 +1031,7 @@ export function buildWorld() {
   addItem('core_heart_r', 'heart', 76, 883, 50);
   addCrate('cr_core1', 28, CORE_ROW + 1, 'pot');
   addCrate('cr_core2', 80, CORE_ROW + 1, 'crate');
-  addEnemy('boss_core_golem', 'core_golem', 68, CORE_ROW + 1, 20, 88);
+  addEnemy('boss_sovereign', 'core_sovereign', 68, CORE_ROW + 1, 20, 88);
 
   // ==================== RE-STAMP ALL SHAFT LADDERS & SEAL GATE AFTER ALL CARVING ====================
   for (const [c, r0, r1] of shaftLadders) {

@@ -1,21 +1,21 @@
 import {
   T, TILE, WORLD_COLS, WORLD_ROWS, CORE_ARENA_TRIGGER_ROW, isSolidTile, isBreakableTile,
   getBiomeAtDepth, yToDepthMeters, PHYSICS, WEAPONS, getWeapon,
-  UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, DIFFICULTIES,
-} from './config.js?v=16';
-import { sfx } from './audio.js?v=16';
-import { music } from './music.js?v=16';
-import { loadSprites } from './sprites.js?v=16';
+  UPGRADES, getUpgradeCost, RELICS, SIGILS, ENEMY_STATS, BOSS_STAGES, DIFFICULTIES,
+} from './config.js?v=17';
+import { sfx } from './audio.js?v=17';
+import { music } from './music.js?v=17';
+import { loadSprites } from './sprites.js?v=17';
 import {
   SLOT_COUNT, getSaveStore, getLatestSave, saveToSlot, deleteSlot,
   createEmptySave, exportSavesJSON, importSavesJSON, loadPrefs, savePrefs, formatTime,
-} from './storage.js?v=16';
-import { ParticleSystem } from './particles.js?v=16';
-import { buildWorld } from './level.js?v=16';
-import { InputManager } from './input.js?v=16';
-import { GameRenderer } from './renderer.js?v=16';
-import { EventManager } from './events.js?v=16';
-import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=16';
+} from './storage.js?v=17';
+import { ParticleSystem } from './particles.js?v=17';
+import { buildWorld } from './level.js?v=17';
+import { InputManager } from './input.js?v=17';
+import { GameRenderer } from './renderer.js?v=17';
+import { EventManager } from './events.js?v=17';
+import { TUTORIAL_STEPS, NPCS, LORE_TABLETS, QUESTS, ACHIEVEMENTS, BESTIARY } from './data2.js?v=17';
 
 const $ = (id) => document.getElementById(id);
 
@@ -334,7 +334,7 @@ class CoreDelverGame {
     // Refresh enemies with saved Ascension multiplier
     this.enemies = [];
     for (const sp of this.world.enemies) {
-      if (sp.kind === 'core_golem' && saveData.bossDefeated) continue;
+      if ((sp.kind === 'core_golem' || sp.kind === 'core_sovereign') && saveData.bossDefeated) continue;
       this.enemies.push(this.createEnemy(sp));
     }
 
@@ -397,16 +397,19 @@ class CoreDelverGame {
       curlTimer: 0,
       attackCd: (0.9 + Math.random() * 0.9) * diff.cdMult,
       summonedP3: false,
+      summonedP4: false,
       animFrame: 0,
       animTimer: 0,
       hitFlash: 0,
       slowTimer: 0,
       dead: false,
       deathTimer: 0,
-      maxDeathTimer: st.boss ? 1.4 : st.miniboss ? 0.9 : 0.55,
+      maxDeathTimer: st.boss ? 1.8 : st.miniboss ? 0.9 : 0.55,
       grounded: false,
       phase: 1,
+      stageEntered: 1,
       summonedP2: false,
+      orbitAngle: 0,
     };
   }
 
@@ -1445,7 +1448,7 @@ class CoreDelverGame {
     }
     this.events.update(dt, this, biome.id);
     sfx.updateAmbient(biome.id, biome.ambientFreq, true);
-    music.setBiome(biome.id, this.musicEnabled && !sfx.muted && this.mode === 'playing');
+    music.setBiome(this.bossEngaged ? 'boss_final' : biome.id, this.musicEnabled && !sfx.muted && this.mode === 'playing');
 
     this.updateHUD(depthM, biome);
   }
@@ -2203,6 +2206,12 @@ class CoreDelverGame {
   }
 
   hitEnemy(en, dmg, kx, ky, opts = {}) {
+    if (en.boss && en.state === 'transform') {
+      sfx.shellBlock();
+      this.particles.text(en.x, (en.fly ? en.y - en.h / 2 : en.y - en.h) - 10, 'EVOLVING!', '#ffe066', 14, 0.6);
+      return;
+    }
+
     this.combo = Math.min(20, (this.combo || 0) + 1);
     this.comboTimer = 3.0;
     if (this.combo > this.maxCombo) this.maxCombo = this.combo;
@@ -2226,6 +2235,16 @@ class CoreDelverGame {
     const finalDmg = Math.max(1, Math.round(dmg * comboMult * relicDmg * armorMult * (isCrit ? 1.8 : 1.0)));
     const hpBefore = en.hp;
     en.hp -= finalDmg;
+
+    // Clamp massive burst hits at stage threshold so player never accidentally skips a boss form!
+    if (en.kind === 'core_sovereign') {
+      const floorThresh =
+        en.phase === 1 ? Math.floor(en.maxHp * 0.75) :
+        en.phase === 2 ? Math.floor(en.maxHp * 0.50) :
+        en.phase === 3 ? Math.floor(en.maxHp * 0.25) : 0;
+      if (en.phase < 4 && en.hp < floorThresh) en.hp = floorThresh;
+    }
+
     en.hitFlash = 0.14;
     if (!en.boss && !en.miniboss) {
       en.vx = shellBlocked ? kx * 0.45 : kx;
@@ -2250,7 +2269,7 @@ class CoreDelverGame {
 
     if (en.hp <= 0 && !en.dead) {
       en.dead = true;
-      en.deathTimer = en.boss ? 1.4 : en.miniboss ? 0.9 : 0.55;
+      en.deathTimer = en.boss ? 1.8 : en.miniboss ? 0.9 : 0.55;
       en.maxDeathTimer = en.deathTimer;
       this.enemiesDefeated++;
       this.killsByKind[en.kind] = (this.killsByKind[en.kind] || 0) + 1;
@@ -2279,14 +2298,14 @@ class CoreDelverGame {
       }
 
       sfx.enemyDie();
-      this.particles.burst(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss || en.miniboss ? 42 : 16, en.boss ? '#ff8b28' : '#ffd170', en.boss ? 340 : 220, 0.75, 5, 380);
-      this.particles.ring(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss || en.miniboss ? '#ffdf6b' : '#fff', en.boss ? 160 : en.miniboss ? 110 : 52, 0.5, 4);
-      const chunks = en.boss ? 10 : en.miniboss ? 6 : Math.min(3, Math.ceil(en.gold / 10));
+      this.particles.burst(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss || en.miniboss ? 54 : 16, en.boss ? '#ca9eff' : '#ffd170', en.boss ? 380 : 220, 0.85, 5, 360);
+      this.particles.ring(en.x, en.fly ? en.y : en.y - en.h / 2, en.boss || en.miniboss ? '#ffdf6b' : '#fff', en.boss ? 210 : en.miniboss ? 110 : 52, 0.65, 5);
+      const chunks = en.boss ? 14 : en.miniboss ? 6 : Math.min(3, Math.ceil(en.gold / 10));
       for (let i = 0; i < chunks; i++) {
         this.spawnDrop(en.x + (i - 1) * 10, (en.fly ? en.y : en.y - 20), 'gold', Math.ceil(en.gold / chunks));
       }
       if (Math.random() < 0.14 || en.boss || en.miniboss) {
-        this.spawnDrop(en.x, en.fly ? en.y : en.y - 24, 'heart', en.boss ? 80 : en.miniboss ? 50 : 20);
+        this.spawnDrop(en.x, en.fly ? en.y : en.y - 24, 'heart', en.boss ? 100 : en.miniboss ? 50 : 20);
       }
       if (en.miniboss) {
         this.spawnDrop(en.x + 12, en.y - 28, 'potion', 1);
@@ -2297,17 +2316,22 @@ class CoreDelverGame {
       } else if (Math.random() < 0.08 && !en.boss) {
         this.spawnDrop(en.x + 8, en.fly ? en.y : en.y - 24, 'bomb_pick', 1);
       }
-      this.grantXp(en.boss ? 320 : en.miniboss ? 160 : Math.max(15, Math.round(en.gold * 0.85)), en.x, en.fly ? en.y : en.y - en.h / 2);
+      this.grantXp(en.boss ? 650 : en.miniboss ? 160 : Math.max(15, Math.round(en.gold * 0.85)), en.x, en.fly ? en.y : en.y - en.h / 2);
       this.checkQuests();
 
       if (en.boss) {
         this.bossDefeated = true;
         this.bossBeam = null;
         this.shockwaves.length = 0;
-        this.shake(12);
+        this.projectiles = this.projectiles.filter((pr) => pr.fromPlayer);
+        this.enemies = this.enemies.filter((e) => !e.summoned);
+        this.shake(15);
+        sfx.bossTransform();
         sfx.fanfare();
+        this.particles.ring(en.x, en.fly ? en.y : en.y - 54, '#ca9eff', 260, 0.85, 6);
+        this.unlockAchievement('a_sovereign');
         this.coreShard = { x: this.world.coreShardSpot.x, y: this.world.coreShardSpot.y, collected: false };
-        this.toast('CORE GOLEM DEFEATED! Grab the Core Shard!');
+        this.toast('🔱 EARTHHEART SOVEREIGN VANQUISHED! Claim the Core Shard!');
         this.autoSave();
       }
     }
@@ -2370,11 +2394,25 @@ class CoreDelverGame {
     this.enemies = this.enemies.filter((e) => !e.summoned);
     const boss = this.enemies.find((e) => e.boss && !e.dead);
     if (boss) {
+      const s1 = BOSS_STAGES[0];
       boss.hp = boss.maxHp;
       boss.phase = 1;
+      boss.stageEntered = 1;
+      boss.x = boss.spawnX;
+      boss.y = boss.spawnY;
+      boss.vx = 0;
+      boss.vy = 0;
+      if (boss.kind === 'core_sovereign') {
+        boss.fly = s1.fly;
+        boss.w = s1.w;
+        boss.h = s1.h;
+        boss.name = s1.name;
+      }
       boss.summonedP2 = false;
       boss.summonedP3 = false;
+      boss.summonedP4 = false;
       boss.state = 'patrol';
+      boss.stateTimer = 0;
     }
     this.snapCameraTo(this.player.x, this.player.y);
     sfx.checkpoint();
@@ -2847,6 +2885,11 @@ class CoreDelverGame {
           en.animFrame = 0;
         }
         en.x = Math.max(en.patrolMin, Math.min(en.patrolMax, en.x + en.vx * stepDt));
+      } else if (en.kind === 'core_sovereign') {
+        if (Math.abs(dx) < 1150 && p.y > CORE_ARENA_TRIGGER_ROW * TILE) {
+          activeBoss = en;
+          this.updateUltimateBoss(en, dt, dx, dy);
+        }
       } else if (en.kind === 'core_golem') {
         if (Math.abs(dx) < 1050 && p.y > CORE_ARENA_TRIGGER_ROW * TILE) {
           activeBoss = en;
@@ -2854,9 +2897,9 @@ class CoreDelverGame {
         }
       }
 
-      // Player contact damage (skipped in Peaceful Mode!) + thrilling close-dodge bonus!
+      // Player contact damage (skipped in Peaceful Mode & during boss metamorphosis!) + thrilling close-dodge bonus!
       const ey = en.fly ? en.y : en.y - en.h / 2;
-      if (Math.abs(p.x - en.x) < (p.w + en.w) * 0.36 && Math.abs(p.y - ey) < (p.h + en.h) * 0.38) {
+      if (en.state !== 'transform' && Math.abs(p.x - en.x) < (p.w + en.w) * 0.36 && Math.abs(p.y - ey) < (p.h + en.h) * 0.38) {
         if (!this.peacefulMode) {
           if (p.dashTimer > 0 && (en.dodgeBonusCd || 0) <= 0) {
             en.dodgeBonusCd = 1.6;
@@ -2871,15 +2914,434 @@ class CoreDelverGame {
       if (en.dodgeBonusCd > 0) en.dodgeBonusCd -= dt;
     }
 
-    // Boss HUD bar update
+    // Boss HUD bar update (dynamically shifts name, stage badge, border & bar theme!)
     const bossHud = $('boss-hud');
-    if (activeBoss && !activeBoss.dead) {
+    this.bossEngaged = !!(activeBoss && !activeBoss.dead);
+    if (this.bossEngaged) {
       bossHud.classList.remove('hidden');
-      $('boss-hp-fill').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
-      $('boss-phase').textContent = `PHASE ${activeBoss.phase === 1 ? 'I' : activeBoss.phase === 2 ? 'II' : 'III'}`;
+      const hpFill = $('boss-hp-fill');
+      hpFill.style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+      if (activeBoss.kind === 'core_sovereign') {
+        const stg = BOSS_STAGES[Math.min(BOSS_STAGES.length - 1, Math.max(0, (activeBoss.phase || 1) - 1))];
+        $('boss-name').textContent = stg.name;
+        $('boss-phase').textContent = stg.badge;
+        bossHud.style.borderColor = stg.border;
+        hpFill.style.background = stg.barGrad;
+      } else {
+        $('boss-name').textContent = activeBoss.name || 'CORE GOLEM';
+        $('boss-phase').textContent = `PHASE ${activeBoss.phase === 1 ? 'I' : activeBoss.phase === 2 ? 'II' : 'III'}`;
+      }
     } else {
       bossHud.classList.add('hidden');
     }
+  }
+
+  updateUltimateBoss(b, dt, dx, dy) {
+    const p = this.player;
+    const ratio = b.hp / b.maxHp;
+    const diff = this.getDiffConfig();
+    const minX = (this.world.arenaBounds?.minX || 19 * TILE) + TILE * 2;
+    const maxX = (this.world.arenaBounds?.maxX || 89 * TILE) - TILE * 2;
+    const floorY = b.spawnY;
+
+    // Determine target stage (4 distinct forms at 100%, 75%, 50%, 25% HP!)
+    const targetPhase = ratio <= 0.25 ? 4 : ratio <= 0.50 ? 3 : ratio <= 0.75 ? 2 : 1;
+
+    // Stage Metamorphosis Sequence!
+    if (targetPhase > b.phase && b.state !== 'transform') {
+      const wasFly = !!b.fly;
+      b.phase = targetPhase;
+      b.stageEntered = targetPhase;
+      const stg = BOSS_STAGES[targetPhase - 1];
+      b.name = stg.name;
+      b.fly = stg.fly;
+      b.w = stg.w;
+      b.h = stg.h;
+      if (!wasFly && stg.fly) b.y = floorY - 120;
+      b.vx = 0;
+      b.vy = 0;
+      b.state = 'transform';
+      b.stateTimer = 1.35;
+      b.attackCd = 0.85;
+      this.bossBeam = null;
+      this.projectiles = this.projectiles.filter((pr) => pr.fromPlayer);
+      this.shake(13);
+      sfx.bossTransform();
+      this.toast(stg.toast);
+      const cy = b.fly ? b.y : b.y - b.h / 2;
+      this.particles.ring(b.x, cy, stg.color, 190, 0.7, 5);
+      this.particles.burst(b.x, cy, 42, stg.color, 340, 0.75, 5, 220);
+      this.particles.text(b.x, cy - 64, stg.name, stg.color, 18, 1.35);
+      // Drop a fair mid-fight recovery heart on every metamorphosis!
+      this.spawnDrop(b.x, cy, 'heart', 35);
+
+      if (targetPhase === 2 && !b.summonedP2) {
+        b.summonedP2 = true;
+        this.enemies.push(this.createEnemy({
+          id: 'sov_jelly_1', kind: 'jelly', summoned: true, x: Math.max(minX, b.x - 190), y: floorY - 140, patrolMin: minX, patrolMax: maxX,
+        }));
+        this.enemies.push(this.createEnemy({
+          id: 'sov_jelly_2', kind: 'jelly', summoned: true, x: Math.min(maxX, b.x + 190), y: floorY - 140, patrolMin: minX, patrolMax: maxX,
+        }));
+      } else if (targetPhase === 3 && !b.summonedP3) {
+        b.summonedP3 = true;
+        this.enemies.push(this.createEnemy({
+          id: 'sov_imp_1', kind: 'ember_imp', summoned: true, x: Math.max(minX, b.x - 210), y: floorY - 210, patrolMin: minX, patrolMax: maxX,
+        }));
+        this.enemies.push(this.createEnemy({
+          id: 'sov_imp_2', kind: 'ember_imp', summoned: true, x: Math.min(maxX, b.x + 210), y: floorY - 210, patrolMin: minX, patrolMax: maxX,
+        }));
+      } else if (targetPhase === 4 && !b.summonedP4) {
+        b.summonedP4 = true;
+        this.unlockAchievement('a_sovereign_p4');
+      }
+      return;
+    }
+
+    if (b.state === 'transform') {
+      b.stateTimer -= dt;
+      if (b.fly) {
+        const targetY = b.phase === 3 ? floorY - 185 : floorY - 145;
+        b.y += (targetY - b.y) * Math.min(1, dt * 4);
+      }
+      if (b.stateTimer <= 0) {
+        b.state = 'patrol';
+      }
+      return;
+    }
+
+    const wDmg = Math.round(28 * diff.dmgMult);
+    b.orbitAngle = (b.orbitAngle || 0) + dt * 2.4;
+
+    // Helper: check active beam hit against player
+    const applyBeamDamage = () => {
+      if (!this.bossBeam || this.bossBeam.telegraph || this.peacefulMode) return;
+      const bm = this.bossBeam;
+      const hitX = bm.dual
+        ? (p.x >= bm.x - bm.len && p.x <= bm.x + bm.len)
+        : (bm.dir > 0 ? (p.x >= bm.x && p.x <= bm.x + bm.len) : (p.x >= bm.x - bm.len && p.x <= bm.x));
+      if (hitX && Math.abs(p.y - bm.y) < 34) {
+        this.damagePlayer(Math.round(30 * diff.dmgMult), p.x >= bm.x ? 340 : -340, -280);
+      }
+    };
+
+    // ==================== STAGE I: OBSIDIAN TITAN (Grounded Colossus) ====================
+    if (b.phase === 1) {
+      b.y = floorY;
+      if (b.state === 'windup_slam') {
+        b.stateTimer -= dt;
+        b.vx = 0;
+        if (b.stateTimer <= 0) {
+          b.state = 'slam';
+          b.stateTimer = 0.45;
+          this.shake(12);
+          sfx.bossSlam();
+          this.shockwaves.push({ x: b.x - 44, y: floorY, vx: -360, h: 54, dmg: wDmg, color: '#ff701c', life: 1.7 });
+          this.shockwaves.push({ x: b.x + 44, y: floorY, vx: 360, h: 54, dmg: wDmg, color: '#ff701c', life: 1.7 });
+          this.projectiles.push({ fromPlayer: false, kind: 'enemy_fire', x: b.x, y: floorY - 56, vx: -260, vy: -240, r: 9, dmg: wDmg, life: 2.0 });
+          this.projectiles.push({ fromPlayer: false, kind: 'enemy_fire', x: b.x, y: floorY - 56, vx: 260, vy: -240, r: 9, dmg: wDmg, life: 2.0 });
+          this.particles.burst(b.x, floorY - 8, 28, '#ffae33', 310, 0.55, 6, 480);
+        }
+      } else if (b.state === 'slam') {
+        b.stateTimer -= dt;
+        if (b.stateTimer <= 0) {
+          b.state = 'patrol';
+          b.attackCd = 1.45 * diff.cdMult;
+        }
+      } else if (b.state === 'windup_charge') {
+        b.stateTimer -= dt;
+        b.facing = dx >= 0 ? 1 : -1;
+        b.vx = 0;
+        if (b.stateTimer <= 0) {
+          b.state = 'charge';
+          b.stateTimer = 0.85;
+          b.vx = b.facing * 430;
+          sfx.bossSlam();
+          this.shake(7);
+        }
+      } else if (b.state === 'charge') {
+        b.stateTimer -= dt;
+        b.x = Math.max(minX, Math.min(maxX, b.x + b.vx * dt));
+        if (Math.random() < 0.45) this.particles.burst(b.x, floorY - 12, 2, '#ff8a2b', 140, 0.3, 4, 340);
+        if (b.stateTimer <= 0 || b.x <= minX + 4 || b.x >= maxX - 4) {
+          b.vx = 0;
+          b.state = 'patrol';
+          b.attackCd = 1.35 * diff.cdMult;
+        }
+      } else {
+        b.facing = dx >= 0 ? 1 : -1;
+        if (Math.abs(dx) > 130) {
+          b.vx = b.facing * b.speed;
+          b.x = Math.max(minX, Math.min(maxX, b.x + b.vx * dt));
+        } else {
+          b.vx = 0;
+        }
+        if (b.attackCd <= 0) {
+          if (Math.random() < 0.45) {
+            b.state = 'windup_charge';
+            b.stateTimer = 0.55;
+            b.telegraphTimer = 0.45;
+          } else {
+            b.state = 'windup_slam';
+            b.stateTimer = 0.52;
+            b.telegraphTimer = 0.42;
+          }
+        }
+      }
+      return;
+    }
+
+    // ==================== STAGE II: DYNAMO WYRM (Levitating Magnetic Dragon) ====================
+    if (b.phase === 2) {
+      if (b.state === 'windup_beam') {
+        b.stateTimer -= dt;
+        b.facing = dx >= 0 ? 1 : -1;
+        const aimY = Math.max(floorY - 220, Math.min(floorY - 46, p.y));
+        b.y += (aimY - b.y) * Math.min(1, dt * 4);
+        this.bossBeam = { active: true, telegraph: true, x: b.x + b.facing * 42, y: b.y, dir: b.facing, len: 820, colorMid: '#4ce8ff' };
+        if (b.stateTimer <= 0) {
+          b.state = 'beam';
+          b.stateTimer = 0.85;
+          sfx.bossBeam();
+          this.shake(8);
+          this.bossBeam = {
+            active: true, telegraph: false, x: b.x + b.facing * 42, y: b.y, dir: b.facing, len: 860,
+            colorOuter: 'rgba(28, 165, 224, 0.88)', colorMid: '#4ce8ff', colorCore: '#ffffff',
+          };
+        }
+      } else if (b.state === 'beam') {
+        b.stateTimer -= dt;
+        if (this.bossBeam) {
+          this.bossBeam.x = b.x + b.facing * 42;
+          this.bossBeam.y = b.y;
+          applyBeamDamage();
+        }
+        if (b.stateTimer <= 0) {
+          this.bossBeam = null;
+          b.state = 'patrol';
+          b.attackCd = 1.3 * diff.cdMult;
+        }
+      } else if (b.state === 'windup_swoop') {
+        b.stateTimer -= dt;
+        b.facing = dx >= 0 ? 1 : -1;
+        b.y += (floorY - 210 - b.y) * Math.min(1, dt * 5);
+        if (b.stateTimer <= 0) {
+          b.state = 'swoop';
+          b.stateTimer = 0.95;
+          b.vx = b.facing * 520;
+          sfx.dash();
+        }
+      } else if (b.state === 'swoop') {
+        b.stateTimer -= dt;
+        b.x = Math.max(minX, Math.min(maxX, b.x + b.vx * dt));
+        const diveY = floorY - 62 - Math.abs(b.stateTimer - 0.48) * 260;
+        b.y += (diveY - b.y) * Math.min(1, dt * 8);
+        if (Math.random() < 0.4) this.particles.burst(b.x, b.y, 2, '#4ce8ff', 140, 0.28, 3, 0);
+        if (b.stateTimer <= 0 || b.x <= minX + 6 || b.x >= maxX - 6) {
+          b.vx = 0;
+          b.state = 'patrol';
+          b.attackCd = 1.2 * diff.cdMult;
+        }
+      } else {
+        b.facing = dx >= 0 ? 1 : -1;
+        const desiredX = Math.max(minX + 80, Math.min(maxX - 80, p.x - b.facing * 260));
+        const desiredY = floorY - 135 + Math.sin(this.time * 2.8) * 34;
+        b.x += (desiredX - b.x) * Math.min(1, dt * 2.2);
+        b.y += (desiredY - b.y) * Math.min(1, dt * 3.0);
+        if (b.attackCd <= 0) {
+          const r = Math.random();
+          if (r < 0.38) {
+            b.state = 'windup_beam';
+            b.stateTimer = 0.65;
+            b.telegraphTimer = 0.55;
+          } else if (r < 0.7) {
+            b.state = 'windup_swoop';
+            b.stateTimer = 0.45;
+            b.telegraphTimer = 0.4;
+          } else {
+            // 5-way parryable Volt Orb Fan!
+            sfx.zap();
+            const baseAng = Math.atan2(p.y - b.y, p.x - b.x);
+            for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) {
+              const a = baseAng + off;
+              this.projectiles.push({
+                fromPlayer: false, kind: 'boss_volt', x: b.x + b.facing * 36, y: b.y,
+                vx: Math.cos(a) * 370, vy: Math.sin(a) * 370, r: 10, dmg: wDmg, life: 2.6,
+              });
+            }
+            b.attackCd = 1.35 * diff.cdMult;
+          }
+        }
+      }
+      return;
+    }
+
+    // ==================== STAGE III: CINDER SERAPH (6-Winged Volcanic Phoenix) ====================
+    if (b.phase === 3) {
+      if (b.state === 'meteor_rain') {
+        b.stateTimer -= dt;
+        b.y += (floorY - 235 - b.y) * Math.min(1, dt * 4);
+        b.meteorTick = (b.meteorTick || 0) - dt;
+        if (b.meteorTick <= 0) {
+          b.meteorTick = 0.22;
+          const mx = Math.max(minX + 40, Math.min(maxX - 40, p.x + (Math.random() - 0.5) * 620));
+          const my = floorY - 450;
+          this.projectiles.push({
+            fromPlayer: false, kind: 'boss_meteor', x: mx, y: my,
+            vx: (Math.random() - 0.5) * 60, vy: 220, r: 11, dmg: wDmg, life: 2.8,
+          });
+          this.particles.burst(mx, my + 24, 5, '#ffe066', 120, 0.3, 3, 120);
+        }
+        if (b.stateTimer <= 0) {
+          b.state = 'patrol';
+          b.attackCd = 1.25 * diff.cdMult;
+        }
+      } else if (b.state === 'windup_beam') {
+        b.stateTimer -= dt;
+        b.facing = dx >= 0 ? 1 : -1;
+        const aimY = Math.max(floorY - 220, Math.min(floorY - 48, p.y));
+        b.y += (aimY - b.y) * Math.min(1, dt * 4.5);
+        this.bossBeam = { active: true, telegraph: true, x: b.x + b.facing * 24, y: b.y, dir: b.facing, len: 880, colorMid: '#ff5268' };
+        if (b.stateTimer <= 0) {
+          b.state = 'beam';
+          b.stateTimer = 0.85;
+          sfx.bossBeam();
+          this.shake(9);
+          this.bossBeam = {
+            active: true, telegraph: false, x: b.x + b.facing * 24, y: b.y, dir: b.facing, len: 920,
+            colorOuter: 'rgba(224, 42, 72, 0.90)', colorMid: '#ffae33', colorCore: '#fffce0',
+          };
+        }
+      } else if (b.state === 'beam') {
+        b.stateTimer -= dt;
+        if (this.bossBeam) {
+          this.bossBeam.x = b.x + b.facing * 24;
+          this.bossBeam.y = b.y;
+          applyBeamDamage();
+        }
+        if (b.stateTimer <= 0) {
+          this.bossBeam = null;
+          b.state = 'patrol';
+          b.attackCd = 1.2 * diff.cdMult;
+        }
+      } else {
+        b.facing = dx >= 0 ? 1 : -1;
+        const perchX = (minX + maxX) / 2 + Math.sin(this.time * 1.15) * ((maxX - minX) * 0.34);
+        const perchY = floorY - 190 + Math.cos(this.time * 2.4) * 28;
+        b.x += (perchX - b.x) * Math.min(1, dt * 2.6);
+        b.y += (perchY - b.y) * Math.min(1, dt * 2.8);
+        if (b.attackCd <= 0) {
+          const r = Math.random();
+          if (r < 0.38) {
+            b.state = 'meteor_rain';
+            b.stateTimer = 1.5;
+            b.meteorTick = 0.05;
+            b.telegraphTimer = 0.45;
+            sfx.rumble();
+            this.shake(6);
+          } else if (r < 0.72) {
+            b.state = 'windup_beam';
+            b.stateTimer = 0.58;
+            b.telegraphTimer = 0.48;
+          } else {
+            // Blazing 6-feather fire fan!
+            sfx.fireball();
+            const baseAng = Math.atan2(p.y - b.y, p.x - b.x);
+            for (const off of [-0.45, -0.27, -0.09, 0.09, 0.27, 0.45]) {
+              const a = baseAng + off;
+              this.projectiles.push({
+                fromPlayer: false, kind: 'enemy_fire', x: b.x, y: b.y,
+                vx: Math.cos(a) * 410, vy: Math.sin(a) * 410, r: 9, dmg: wDmg, life: 2.6,
+              });
+            }
+            b.attackCd = 1.2 * diff.cdMult;
+          }
+        }
+      }
+      return;
+    }
+
+    // ==================== STAGE IV: ASTRAL SINGULARITY (Ultimate Cosmic Finale) ====================
+    if (b.state === 'windup_beam') {
+      b.stateTimer -= dt;
+      const aimY = Math.max(floorY - 220, Math.min(floorY - 46, p.y));
+      b.y += (aimY - b.y) * Math.min(1, dt * 4.5);
+      this.bossBeam = { active: true, telegraph: true, dual: true, x: b.x, y: b.y, dir: 1, len: 920, colorMid: '#ca9eff' };
+      if (b.stateTimer <= 0) {
+        b.state = 'beam';
+        b.stateTimer = 0.92;
+        sfx.bossBeam();
+        this.shake(11);
+        this.bossBeam = {
+          active: true, telegraph: false, dual: true, x: b.x, y: b.y, dir: 1, len: 960,
+          colorOuter: 'rgba(142, 66, 255, 0.90)', colorMid: '#ca9eff', colorCore: '#ffffff',
+        };
+      }
+    } else if (b.state === 'beam') {
+      b.stateTimer -= dt;
+      if (this.bossBeam) {
+        this.bossBeam.x = b.x;
+        this.bossBeam.y = b.y;
+        applyBeamDamage();
+      }
+      if (b.stateTimer <= 0) {
+        this.bossBeam = null;
+        b.state = 'patrol';
+        b.attackCd = 1.05 * diff.cdMult;
+      }
+    } else if (b.state === 'star_spiral') {
+      b.stateTimer -= dt;
+      b.spiralTick = (b.spiralTick || 0) - dt;
+      if (b.spiralTick <= 0) {
+        b.spiralTick = 0.34;
+        b.spiralStep = (b.spiralStep || 0) + 1;
+        sfx.zap();
+        const rot = b.spiralStep * 0.38;
+        for (let i = 0; i < 8; i++) {
+          const a = rot + (i * Math.PI * 2) / 8;
+          this.projectiles.push({
+            fromPlayer: false, kind: 'boss_star', x: b.x, y: b.y,
+            vx: Math.cos(a) * 320, vy: Math.sin(a) * 320, r: 9, dmg: wDmg, life: 3.0,
+          });
+        }
+      }
+      if (b.stateTimer <= 0) {
+        b.state = 'patrol';
+        b.attackCd = 1.05 * diff.cdMult;
+      }
+    } else {
+      const targetX = (minX + maxX) / 2 + Math.cos(this.time * 1.4) * ((maxX - minX) * 0.32);
+      const targetY = floorY - 165 + Math.sin(this.time * 2.6) * 44;
+      b.x += (targetX - b.x) * Math.min(1, dt * 2.5);
+      b.y += (targetY - b.y) * Math.min(1, dt * 2.5);
+      if (b.attackCd <= 0) {
+        const r = Math.random();
+        if (r < 0.34) {
+          // Cosmic Teleport Blink + Shockwave Nova!
+          sfx.bossTeleport();
+          this.particles.ring(b.x, b.y, '#ca9eff', 88, 0.35, 4);
+          const side = p.x > (minX + maxX) / 2 ? minX + 260 : maxX - 260;
+          b.x = side + (Math.random() - 0.5) * 140;
+          b.y = floorY - 140 - Math.random() * 80;
+          this.particles.ring(b.x, b.y, '#ffe880', 110, 0.4, 5);
+          this.shockwaves.push({ x: b.x - 30, y: floorY, vx: -420, h: 58, dmg: wDmg, color: '#ca9eff', life: 1.8 });
+          this.shockwaves.push({ x: b.x + 30, y: floorY, vx: 420, h: 58, dmg: wDmg, color: '#ca9eff', life: 1.8 });
+          sfx.bossSlam();
+          this.shake(9);
+          b.attackCd = 1.05 * diff.cdMult;
+        } else if (r < 0.68) {
+          b.state = 'windup_beam';
+          b.stateTimer = 0.64;
+          b.telegraphTimer = 0.54;
+        } else {
+          b.state = 'star_spiral';
+          b.stateTimer = 1.15;
+          b.spiralTick = 0.05;
+          b.telegraphTimer = 0.4;
+        }
+      }
+    }
+    void dy;
   }
 
   updateBoss(b, dt, dx) {
@@ -2986,6 +3448,7 @@ class CoreDelverGame {
       pr.life -= dt;
       if (pr.kind === 'bomb' || pr.kind === 'tnt') pr.vy += 680 * dt;
       else if (pr.kind === 'spore' || pr.kind === 'spore_enemy') pr.vy += 520 * dt;
+      else if (pr.kind === 'boss_meteor') pr.vy += 320 * dt;
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
 
