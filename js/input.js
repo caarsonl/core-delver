@@ -1,5 +1,5 @@
 // Unified Keyboard + Mouse + iOS-safe Multi-Touch + Hardware Gamepad/Arcade Joystick input manager
-import { GamepadManager } from './gamepad.js?v=17';
+import { GamepadManager } from './gamepad.js?v=18';
 
 export class InputManager {
   constructor() {
@@ -141,8 +141,10 @@ export class InputManager {
         if (code === 'KeyE') this.weaponCycleQueued = 1;
         if (code.startsWith('Digit')) {
           const n = parseInt(code.slice(5), 10);
-          if (n >= 1 && n <= 8) this.weaponSelectQueued = n - 1;
+          if (n >= 1 && n <= 9) this.weaponSelectQueued = n - 1;
+          else if (n === 0) this.weaponSelectQueued = 9;
         }
+        if (code === 'Minus') this.weaponSelectQueued = 10;
       }
       this.keys.add(code);
     };

@@ -239,6 +239,18 @@ class SoundEngine {
     this.playTone(210, 0.2, 'sawtooth', 0.11, -110);
   }
 
+  boostRing() {
+    [523, 784, 1175].forEach((f, i) => this.playTone(f, 0.14, 'triangle', 0.11, 220, i * 0.04));
+  }
+
+  shrineBless() {
+    [440, 554, 659, 880, 1108, 1318].forEach((f, i) => this.playTone(f, 0.22, 'sine', 0.1, 0, i * 0.055));
+  }
+
+  bossStar() {
+    [740, 988, 1480].forEach((f, i) => this.playTone(f, 0.14, 'sine', 0.09, -180, i * 0.035));
+  }
+
   rung() {
     this.playNoise(0.032, 0.045, 540 + Math.random() * 140);
     this.playTone(170 + Math.random() * 45, 0.04, 'triangle', 0.04, -35);

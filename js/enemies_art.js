@@ -10,7 +10,9 @@ export function hasCustomEnemyArt(kind) {
     kind === 'shroom' ||
     kind === 'wisp' ||
     kind === 'skeleton' ||
-    kind === 'ember_imp'
+    kind === 'ember_imp' ||
+    kind === 'citadel_executioner' ||
+    kind === 'chrono_phantom'
   );
 }
 
@@ -26,6 +28,7 @@ export function drawCustomEnemy(ctx, en, time, alpha = 1) {
   const flip = en.facing < 0;
   const x = Math.round(en.x);
   const y = Math.round(en.y);
+  const sc = en.scale || 1;
 
   ctx.save();
   ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
@@ -37,15 +40,15 @@ export function drawCustomEnemy(ctx, en, time, alpha = 1) {
   }
 
   ctx.translate(x, y);
-  if (flip) ctx.scale(-1, 1);
+  ctx.scale(flip ? -sc : sc, sc);
 
   if (k === 'beetle') drawBeetle(ctx, f, flash, time, en);
   else if (k === 'spider') drawSpider(ctx, f, flash, time, en);
   else if (k === 'crab') drawCrab(ctx, f, flash, time, en);
   else if (k === 'jelly') drawJelly(ctx, f, flash, time, en);
   else if (k === 'shroom') drawShroom(ctx, f, flash, time, en);
-  else if (k === 'wisp') drawWisp(ctx, f, flash, time, en);
-  else if (k === 'skeleton') drawSkeleton(ctx, f, flash, time, en);
+  else if (k === 'wisp' || k === 'chrono_phantom') drawWisp(ctx, f, flash, time, en);
+  else if (k === 'skeleton' || k === 'citadel_executioner') drawSkeleton(ctx, f, flash, time, en);
   else if (k === 'ember_imp') drawEmberImp(ctx, f, flash, time, en);
 
   ctx.restore();

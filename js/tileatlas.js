@@ -1,4 +1,4 @@
-import { T } from './config.js?v=17';
+import { T } from './config.js?v=18';
 
 // Handcrafted 24x24 native pixel-art tiles (drawn with imageSmoothingEnabled=false at 48x48 = crisp 2x classic pixels!)
 const P = 24;
@@ -613,6 +613,23 @@ function buildTemporalRock(v = 0) {
   return c;
 }
 
+function buildPrismBlock(v = 0) {
+  const { c, ctx } = makeCanvas();
+  const r = seeded(1031 + v * 61);
+  px(ctx, 0, 0, P, P, v === 0 ? '#241b4d' : '#1f1642');
+  drawSpeckle(ctx, r, 18, '#362773', 2);
+  drawSpeckle(ctx, r, 14, '#140e2e', 2);
+  px(ctx, 0, 0, P, 1, '#7a5cff');
+  px(ctx, 0, P - 1, P, 1, '#0e0a21');
+  // Iridescent prism diamond facets
+  px(ctx, v === 0 ? 4 : 11, 4, 8, 8, '#4e3ba8');
+  px(ctx, v === 0 ? 5 : 12, 5, 6, 6, '#ff9ef2');
+  px(ctx, v === 0 ? 6 : 13, 6, 3, 3, '#ffffff');
+  px(ctx, v === 0 ? 14 : 4, 15, 6, 5, '#6ef5ff');
+  px(ctx, v === 0 ? 15 : 5, 16, 3, 2, '#ffffff');
+  return c;
+}
+
 export function buildTileAtlas() {
   return {
     [T.DIRT]: [buildDirt(0), buildDirt(1)],
@@ -630,6 +647,7 @@ export function buildTileAtlas() {
     [T.DYNAMO_ROCK]: [buildDynamoRock(0), buildDynamoRock(1)],
     [T.CITADEL_BRICK]: [buildCitadelBrick()],
     [T.TEMPORAL_ROCK]: [buildTemporalRock(0), buildTemporalRock(1)],
+    [T.PRISM_BLOCK]: [buildPrismBlock(0), buildPrismBlock(1)],
     [T.BREAK_DIRT]: [buildBreakDirt()],
     [T.BREAK_ROCK]: [buildBreakRock()],
     [T.COPPER_ORE]: [buildCopperOre()],

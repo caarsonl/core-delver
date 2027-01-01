@@ -1,24 +1,25 @@
 export const TILE = 48;
-export const WORLD_COLS = 108; // Crisp vertical shaft proportions (no overly wide sprawl!)
-export const WORLD_ROWS = 920; // 920 * 48 = 44,160px tall — 15,000m Deep Core Odyssey!
+export const WORLD_COLS = 108; // Crisp vertical shaft proportions
+export const WORLD_ROWS = 1220; // 1220 * 48 = 58,560px tall — preserves 0-6,000m + 9,000m Endgame Expansion!
 export const SURFACE_ROW = 10;
-export const CORE_ROW = 890;
-export const CORE_ARENA_TRIGGER_ROW = 868;
-export const MAX_DEPTH_M = 15000; // 15,000m mega deep expedition to the Inner Core!
+export const CORE_ROW = 1190;
+export const CORE_ARENA_TRIGGER_ROW = 1168;
+export const MAX_DEPTH_M = 15000; // 15,000m Deep Core Endgame Odyssey!
 
-// Single source of truth for biome row boundaries (aligned with BIOMES minDepth!)
+// Single source of truth for biome row boundaries (0-6,000m preserved 1:1 + 6,000m-15,000m Endgame!)
 export const STRATA_ROWS = {
-  caverns: 48,     // ~648m
-  aquifer: 122,    // ~1,909m
-  fungal: 198,     // ~3,205m
-  crystal: 274,    // ~4,500m
-  catacombs: 350,  // ~5,795m
-  mantle: 427,     // ~7,108m
-  outer_core: 503, // ~8,403m
-  dynamo: 580,     // ~9,716m
-  citadel: 656,    // ~11,011m
-  temporal: 733,   // ~12,324m
-  core: 809,       // ~13,619m
+  caverns: 42,     // ~407m
+  aquifer: 105,    // ~1,208m
+  fungal: 176,     // ~2,110m
+  crystal: 246,    // ~3,000m
+  catacombs: 321,  // ~3,953m
+  mantle: 392,     // ~4,856m
+  outer_core: 482, // 6,000m — START OF 9,000m ENDGAME EXPANSION!
+  dynamo: 600,     // 7,500m
+  citadel: 718,    // 9,000m
+  prism: 836,      // 10,500m — NEW PRISM SANCTUM!
+  temporal: 954,   // 12,000m
+  core: 1072,      // 13,500m -> 15,000m
 };
 
 export function rowToDepthMeters(row) {
@@ -62,6 +63,7 @@ export const T = {
   DYNAMO_ROCK: 27,  // Dynamo Rift magnetized alloy stone
   CITADEL_BRICK: 28,// Cinder Citadel fortress stone
   TEMPORAL_ROCK: 29,// Temporal Abyss starlight stone
+  PRISM_BLOCK: 30,  // Prism Sanctum diamond-amethyst stone
 };
 
 export function isSolidTile(t) {
@@ -73,7 +75,7 @@ export function isSolidTile(t) {
     t === T.FUNGAL_ROCK || t === T.CATACOMB_BRICK || t === T.COPPER_ORE ||
     t === T.MYTHRIL_ORE || t === T.SEAL_GATE || t === T.DOOR_LOCKED ||
     t === T.IRON_ROCK || t === T.DYNAMO_ROCK || t === T.CITADEL_BRICK ||
-    t === T.TEMPORAL_ROCK
+    t === T.TEMPORAL_ROCK || t === T.PRISM_BLOCK
   );
 }
 
@@ -90,7 +92,7 @@ export const BIOMES = [
     name: 'SURFACE CAMP',
     subtitle: 'Sunlit cliffs above the 15,000m abyssal shaft',
     minDepth: 0,
-    maxDepth: 649,
+    maxDepth: 399,
     bgTop: '#4c96d4',
     bgBot: '#b6dcf2',
     darkness: 0.0,
@@ -101,8 +103,8 @@ export const BIOMES = [
     id: 'caverns',
     name: 'UPPER CAVERNS',
     subtitle: 'Timber shafts, tangled roots, and the Mole King lair',
-    minDepth: 650,
-    maxDepth: 1899,
+    minDepth: 400,
+    maxDepth: 1199,
     bgTop: '#241b16',
     bgBot: '#3a2a1e',
     darkness: 0.42,
@@ -113,8 +115,8 @@ export const BIOMES = [
     id: 'aquifer',
     name: 'SUNKEN AQUIFER',
     subtitle: 'Echoing limestone caverns and luminous underground pools',
-    minDepth: 1900,
-    maxDepth: 3199,
+    minDepth: 1200,
+    maxDepth: 2099,
     bgTop: '#0d2633',
     bgBot: '#154454',
     darkness: 0.44,
@@ -125,8 +127,8 @@ export const BIOMES = [
     id: 'fungal',
     name: 'FUNGAL UNDERGROWTH',
     subtitle: 'Giant bioluminescent mushroom vaults pulsing with spores',
-    minDepth: 3200,
-    maxDepth: 4499,
+    minDepth: 2100,
+    maxDepth: 2999,
     bgTop: '#1d122e',
     bgBot: '#311d4a',
     darkness: 0.46,
@@ -137,8 +139,8 @@ export const BIOMES = [
     id: 'crystal',
     name: 'CRYSTAL GROTTO',
     subtitle: 'Towering azure quartz vaults humming in the deep',
-    minDepth: 4500,
-    maxDepth: 5799,
+    minDepth: 3000,
+    maxDepth: 3949,
     bgTop: '#102433',
     bgBot: '#193b4f',
     darkness: 0.46,
@@ -149,8 +151,8 @@ export const BIOMES = [
     id: 'catacombs',
     name: 'FORGOTTEN CATACOMBS',
     subtitle: 'Ancient gilded brick trials guarding forgotten relics',
-    minDepth: 5800,
-    maxDepth: 7099,
+    minDepth: 3950,
+    maxDepth: 4849,
     bgTop: '#241c14',
     bgBot: '#3d2f20',
     darkness: 0.48,
@@ -161,8 +163,8 @@ export const BIOMES = [
     id: 'mantle',
     name: 'VOLCANIC MANTLE',
     subtitle: 'Cracked basalt over roaring rivers of magma',
-    minDepth: 7100,
-    maxDepth: 8399,
+    minDepth: 4850,
+    maxDepth: 5999,
     bgTop: '#2a130e',
     bgBot: '#591e12',
     darkness: 0.38,
@@ -172,9 +174,9 @@ export const BIOMES = [
   {
     id: 'outer_core',
     name: 'OUTER CORE SEA',
-    subtitle: 'Molten iron oceans crossed by superheated thermal vents',
-    minDepth: 8400,
-    maxDepth: 9699,
+    subtitle: '6,000m Endgame — Molten iron oceans & Arc Coil foundry',
+    minDepth: 6000,
+    maxDepth: 7499,
     bgTop: '#331208',
     bgBot: '#6e280e',
     darkness: 0.32,
@@ -184,9 +186,9 @@ export const BIOMES = [
   {
     id: 'dynamo',
     name: 'DYNAMO RIFT',
-    subtitle: 'Low-gravity magnetic arcs humming beneath the planet',
-    minDepth: 9700,
-    maxDepth: 10999,
+    subtitle: '7,500m — Low-gravity Boost Rings & Dynamo Colossus',
+    minDepth: 7500,
+    maxDepth: 8999,
     bgTop: '#0b1d2e',
     bgBot: '#133d4f',
     darkness: 0.28,
@@ -196,9 +198,9 @@ export const BIOMES = [
   {
     id: 'citadel',
     name: 'CINDER CITADEL',
-    subtitle: 'Forgotten iron fortress sealed by twin rune gates',
-    minDepth: 11000,
-    maxDepth: 12299,
+    subtitle: '9,000m — Laser Security Gates, Solar Scythe & Executioner',
+    minDepth: 9000,
+    maxDepth: 10499,
     bgTop: '#261412',
     bgBot: '#47211c',
     darkness: 0.34,
@@ -206,11 +208,23 @@ export const BIOMES = [
     ambientFreq: 68,
   },
   {
+    id: 'prism',
+    name: 'PRISM SANCTUM',
+    subtitle: '10,500m — Diamond mirror labyrinths, shrines & Boost Rings',
+    minDepth: 10500,
+    maxDepth: 11999,
+    bgTop: '#161133',
+    bgBot: '#29215e',
+    darkness: 0.26,
+    moteColor: 'rgba(255, 158, 242, 0.65)',
+    ambientFreq: 106,
+  },
+  {
     id: 'temporal',
     name: 'TEMPORAL ABYSS',
-    subtitle: 'Low-gravity starlit chasm where time bends near the core',
-    minDepth: 12300,
-    maxDepth: 13599,
+    subtitle: '12,000m — Low-G Starlit Chasm, Star Nova & Chrono Phantom',
+    minDepth: 12000,
+    maxDepth: 13499,
     bgTop: '#140c29',
     bgBot: '#2d1654',
     darkness: 0.24,
@@ -220,8 +234,8 @@ export const BIOMES = [
   {
     id: 'core',
     name: 'THE INNER CORE',
-    subtitle: '15,000m — Heart of the Earth & the Core Golem',
-    minDepth: 13600,
+    subtitle: '13,500m–15,000m — Heart of Earth & the 4-Stage Sovereign',
+    minDepth: 13500,
     maxDepth: 15000,
     bgTop: '#3a1409',
     bgBot: '#a13812',
@@ -308,6 +322,25 @@ export const WEAPONS = [
     projSpeed: 470, blastRadius: 108, projColor: '#ff7b29',
     desc: 'Lobs explosive magma orbs that shatter walls & bosses.', color: '#ff6f28',
   },
+  // Core Delver 8.0 — 3 Brand-New Endgame Weapons (6,000m -> 15,000m)!
+  {
+    id: 'arc', name: 'ARC', icon: '🌩', type: 'ranged',
+    damage: 54, range: 540, cooldown: 0.34, energyCost: 18, minePower: 3, knockback: 260,
+    projSpeed: 820, projColor: '#4ce8ff', chain: 2,
+    desc: 'Outer Core Arc Coil firing chain-lightning bolts that jump to nearby foes!', color: '#4ce8ff',
+  },
+  {
+    id: 'scythe', name: 'SCYTHE', icon: '🌙', type: 'boomerang',
+    damage: 62, range: 460, cooldown: 0.44, energyCost: 20, minePower: 4, knockback: 320,
+    projSpeed: 640, projColor: '#ffae33', pierce: true,
+    desc: 'Cinder Citadel Solar Scythe — slices through enemies & boomerangs back!', color: '#ffae33',
+  },
+  {
+    id: 'nova', name: 'NOVA', icon: '✦', type: 'ranged',
+    damage: 58, range: 620, cooldown: 0.38, energyCost: 22, minePower: 4, knockback: 280,
+    projSpeed: 760, projColor: '#ca9eff', split: true,
+    desc: 'Temporal Star Nova — cosmic orbs that split into 3 piercing star shards!', color: '#ca9eff',
+  },
 ];
 
 export function getWeapon(id) {
@@ -315,14 +348,14 @@ export function getWeapon(id) {
 }
 
 export const UPGRADES = [
-  { id: 'damage', name: 'TEMPERED EDGE', desc: '+20% damage for every weapon.', maxLevel: 8, baseCost: 60, costStep: 80, icon: '⚔' },
-  { id: 'hp', name: 'REINFORCED SUIT', desc: '+25 Max HP & restores full health.', maxLevel: 8, baseCost: 65, costStep: 85, icon: '❤' },
-  { id: 'energy', name: 'CORE BATTERY', desc: '+20% Energy capacity & faster regen.', maxLevel: 6, baseCost: 60, costStep: 75, icon: '⚡' },
+  { id: 'damage', name: 'TEMPERED EDGE', desc: '+20% damage for every weapon.', maxLevel: 10, baseCost: 60, costStep: 80, icon: '⚔' },
+  { id: 'hp', name: 'REINFORCED SUIT', desc: '+25 Max HP & restores full health.', maxLevel: 10, baseCost: 65, costStep: 85, icon: '❤' },
+  { id: 'energy', name: 'CORE BATTERY', desc: '+20% Energy capacity & faster regen.', maxLevel: 7, baseCost: 60, costStep: 75, icon: '⚡' },
   { id: 'boots', name: 'THRUST BOOTS', desc: 'Unlocks Double Jump (LV1) & Triple Jump (LV4)!', maxLevel: 5, baseCost: 75, costStep: 115, icon: '👢' },
   { id: 'lamp', name: 'HALOGEN LAMP', desc: 'Widens underground headlamp glow radius.', maxLevel: 5, baseCost: 55, costStep: 70, icon: '💡' },
-  { id: 'armor', name: 'MYTHRIL PLATING', desc: 'Reduces all incoming damage by 7% per level.', maxLevel: 5, baseCost: 90, costStep: 110, icon: '🛡' },
+  { id: 'armor', name: 'MYTHRIL PLATING', desc: 'Reduces all incoming damage by 7% per level.', maxLevel: 6, baseCost: 90, costStep: 110, icon: '🛡' },
   { id: 'magnet', name: 'ORE MAGNET', desc: 'Wider loot pull & +15% Gold per nugget.', maxLevel: 4, baseCost: 80, costStep: 105, icon: '🧲' },
-  { id: 'crit', name: 'KEEN LENS', desc: '+6% Critical Hit chance per level.', maxLevel: 4, baseCost: 95, costStep: 120, icon: '🎯' },
+  { id: 'crit', name: 'KEEN LENS', desc: '+6% Critical Hit chance per level.', maxLevel: 5, baseCost: 95, costStep: 120, icon: '🎯' },
 ];
 
 export function getUpgradeCost(upg, currentLevel) {
@@ -354,7 +387,11 @@ export const RELICS = [
   { id: 'iron_gyro', name: 'Molten Gyro', icon: '⚙', biome: 'outer_core' },
   { id: 'dynamo_coil', name: 'Dynamo Coil', icon: '🧲', biome: 'dynamo' },
   { id: 'citadel_crest', name: 'Citadel Crest', icon: '🛡', biome: 'citadel' },
+  { id: 'prism_crown', name: 'Prism Diadem', icon: '👑', biome: 'prism' },
+  { id: 'star_compass', name: 'Mirror Astrolabe', icon: '🔮', biome: 'prism' },
   { id: 'chrono_shard', name: 'Chrono Shard', icon: '⏳', biome: 'temporal' },
+  { id: 'void_lantern', name: 'Void Lantern', icon: '🌌', biome: 'temporal' },
+  { id: 'aether_core', name: 'Aether Catalyst', icon: '✨', biome: 'outer_core' },
   { id: 'heart', name: 'Core Medallion', icon: '☀', biome: 'core' },
   { id: 'nova_ring', name: 'Solar Signet', icon: '💍', biome: 'core' },
 ];
@@ -397,14 +434,27 @@ export const ENEMY_STATS = {
     name: 'MAGMA DRAKE', spriteKind: 'salamander', hp: 1050, damage: 36, gold: 260, speed: 170,
     w: 88, h: 52, fly: false, miniboss: true, sigil: 'ember', scale: 1.88, tint: 'saturate(1.7) contrast(1.12)',
   },
+  // 3 NEW Endgame Mini-Bosses (6,000m -> 15,000m)!
+  dynamo_colossus: {
+    name: 'DYNAMO COLOSSUS', spriteKind: 'crystal', hp: 1350, damage: 36, gold: 340, speed: 144,
+    w: 78, h: 96, fly: false, miniboss: true, endgameBoss: true, scale: 2.15, tint: 'hue-rotate(185deg) saturate(1.9) brightness(1.2)',
+  },
+  citadel_executioner: {
+    name: 'CITADEL EXECUTIONER', spriteKind: 'skeleton', hp: 1580, damage: 40, gold: 400, speed: 168,
+    w: 56, h: 78, fly: false, miniboss: true, endgameBoss: true, scale: 1.45,
+  },
+  chrono_phantom: {
+    name: 'CHRONO PHANTOM', spriteKind: 'wisp', hp: 1720, damage: 42, gold: 460, speed: 162,
+    w: 62, h: 62, fly: true, miniboss: true, endgameBoss: true, scale: 1.55,
+  },
   // Legacy Final Boss stats (kept for save safety)
   core_golem: {
     name: 'CORE GOLEM', spriteKind: 'core_golem', hp: 2200, damage: 38, gold: 500, speed: 132,
     w: 96, h: 112, fly: false, boss: true, scale: 2.34,
   },
-  // Core Delver 7.5 Ultimate 4-Stage Final Boss!
+  // Ultimate 4-Stage Final Boss at 15,000m!
   core_sovereign: {
-    name: 'OBSIDIAN TITAN', spriteKind: 'core_sovereign', hp: 3600, damage: 38, gold: 1000, speed: 148,
+    name: 'OBSIDIAN TITAN', spriteKind: 'core_sovereign', hp: 3800, damage: 38, gold: 1200, speed: 148,
     w: 104, h: 118, fly: false, boss: true, scale: 1.0,
   },
 };

@@ -1,9 +1,9 @@
-import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, CORE_ARENA_TRIGGER_ROW, MAX_DEPTH_M, STRATA_ROWS, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=17';
-import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=17';
-import { buildTileAtlas } from './tileatlas.js?v=17';
-import { NPCS } from './data2.js?v=17';
-import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=17';
-import { drawUltimateBoss } from './boss_art.js?v=17';
+import { T, TILE, WORLD_COLS, WORLD_ROWS, SURFACE_ROW, CORE_ROW, CORE_ARENA_TRIGGER_ROW, MAX_DEPTH_M, STRATA_ROWS, isSolidTile, isBreakableTile, getBiomeAtDepth, yToDepthMeters } from './config.js?v=18';
+import { drawPlayerFrame, drawEnemyFrame } from './sprites.js?v=18';
+import { buildTileAtlas } from './tileatlas.js?v=18';
+import { NPCS } from './data2.js?v=18';
+import { hasCustomEnemyArt, drawCustomEnemy } from './enemies_art.js?v=18';
+import { drawUltimateBoss } from './boss_art.js?v=18';
 
 export class GameRenderer {
   constructor() {
@@ -236,6 +236,30 @@ export class GameRenderer {
       for (const pt of world.portals) {
         if (pt.x < cam.x - 80 || pt.x > cam.x + visW + 80 || pt.y < cam.y - 90 || pt.y > cam.y + visH + 90) continue;
         this.drawPortal(ctx, pt, time);
+      }
+    }
+
+    // Endgame 8.0 Boost Rings
+    if (world.boostRings) {
+      for (const ring of world.boostRings) {
+        if (ring.x < cam.x - 90 || ring.x > cam.x + visW + 90 || ring.y < cam.y - 90 || ring.y > cam.y + visH + 90) continue;
+        this.drawBoostRing(ctx, ring, time);
+      }
+    }
+
+    // Endgame 8.0 Timed Laser Security Gates
+    if (world.laserGates) {
+      for (const lg of world.laserGates) {
+        if (lg.x < cam.x - 60 || lg.x > cam.x + visW + 60 || lg.yBot < cam.y - 60 || lg.yTop > cam.y + visH + 60) continue;
+        this.drawLaserGate(ctx, lg, time);
+      }
+    }
+
+    // Endgame 8.0 Blessing Shrines
+    if (world.shrines) {
+      for (const sh of world.shrines) {
+        if (sh.x < cam.x - 80 || sh.x > cam.x + visW + 80 || sh.y < cam.y - 100 || sh.y > cam.y + visH + 100) continue;
+        this.drawShrine(ctx, sh, time);
       }
     }
 
@@ -567,6 +591,7 @@ export class GameRenderer {
         biome.id === 'outer_core' ? ['#290e06', '#3e170a', '#59210d', '#752c10'] :
         biome.id === 'dynamo'     ? ['#071624', '#0b2236', '#10314a', '#154261'] :
         biome.id === 'citadel'    ? ['#1d0e0d', '#2b1614', '#3b1e1b', '#4d2621'] :
+        biome.id === 'prism'      ? ['#130e2e', '#1c1545', '#271e5e', '#342878'] :
         biome.id === 'temporal'   ? ['#0e071f', '#180d33', '#23144a', '#311c66'] :
         biome.id === 'core'       ? ['#2e0e06', '#4a180a', '#6e240c', '#8f310f'] :
                                     ['#1d1510', '#241a13', '#2d2017', '#35261b'];
@@ -588,6 +613,16 @@ export class GameRenderer {
           ctx.fillRect(ax, ay, 4, 52);
           ctx.fillStyle = i % 2 === 0 ? 'rgba(247, 212, 94, 0.10)' : 'rgba(110, 245, 255, 0.12)';
         }
+      } else if (biome.id === 'prism') {
+        // Prismatic diamond reflections shimmering in the Sanctum!
+        for (let i = 0; i < 24; i++) {
+          const sx = ((i * 151 + 37 - cam.x * 0.12) % w + w) % w;
+          const sy = ((i * 103 + 23 + Math.sin(time * 2 + i) * 14) % h + h) % h;
+          const alpha = 0.25 + 0.35 * Math.abs(Math.sin(time * 2.8 + i * 1.1));
+          ctx.fillStyle = i % 3 === 0 ? `rgba(255, 158, 242, ${alpha})` : i % 3 === 1 ? `rgba(110, 245, 255, ${alpha})` : `rgba(255, 232, 138, ${alpha})`;
+          ctx.fillRect(Math.round(sx) - 3, Math.round(sy) - 1, 6, 2);
+          ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 3, 2, 6);
+        }
       } else if (biome.id === 'temporal') {
         // Floating starfield inside the Temporal Abyss!
         for (let i = 0; i < 36; i++) {
@@ -600,6 +635,7 @@ export class GameRenderer {
       ctx.fillStyle = biome.id === 'crystal' || biome.id === 'aquifer' ? 'rgba(56, 175, 194, 0.14)' :
                       biome.id === 'dynamo' ? 'rgba(76, 232, 255, 0.12)' :
                       biome.id === 'fungal' ? 'rgba(185, 107, 255, 0.12)' :
+                      biome.id === 'prism' ? 'rgba(255, 158, 242, 0.13)' :
                       biome.id === 'temporal' ? 'rgba(180, 128, 255, 0.11)' :
                       biome.id === 'catacombs' ? 'rgba(218, 178, 92, 0.10)' :
                       biome.id === 'citadel' ? 'rgba(165, 68, 48, 0.15)' :
@@ -634,6 +670,11 @@ export class GameRenderer {
           ctx.fillRect(x + 6, y + 8, 14, 10);
           ctx.fillStyle = `rgba(87, 242, 185, ${0.08 + Math.sin(time * 2 + c + r) * 0.04})`;
           ctx.fillRect(x + 28, y + 26, 6, 6);
+        } else if (biome.id === 'prism') {
+          ctx.fillStyle = 'rgba(138, 92, 224, 0.18)';
+          ctx.fillRect(x + 6, y + 8, 16, 12);
+          ctx.fillStyle = `rgba(255, 168, 245, ${0.12 + Math.sin(time * 3 + c + r) * 0.06})`;
+          ctx.fillRect(x + 24, y + 24, 8, 8);
         } else if (biome.id === 'temporal') {
           ctx.fillStyle = 'rgba(110, 68, 185, 0.15)';
           ctx.fillRect(x + 8, y + 8, 12, 8);
@@ -683,6 +724,11 @@ export class GameRenderer {
                 ctx.fillRect(x + 18, y, 8, 12);
                 ctx.fillStyle = '#8ef5ff';
                 ctx.fillRect(x + 20, y + 12, 4, 8);
+              } else if (r >= STRATA_ROWS.prism && r < STRATA_ROWS.temporal) {
+                ctx.fillStyle = '#ff9ef2';
+                ctx.fillRect(x + 18, y, 10, 12);
+                ctx.fillStyle = '#6ef5ff';
+                ctx.fillRect(x + 20, y + 12, 6, 8);
               } else if (r >= STRATA_ROWS.dynamo && r < STRATA_ROWS.citadel) {
                 ctx.fillStyle = '#4ce8ff';
                 ctx.fillRect(x + 18, y, 10, 10);
@@ -997,6 +1043,18 @@ export class GameRenderer {
       ctx.fillStyle = '#f7c348';
       ctx.fillRect(x - 15, y - 59 + bob, 4, 8);
       ctx.fillRect(x + 11, y - 59 + bob, 4, 8);
+    } else if (npc.id === 'lyra') {
+      // Iridescent prism crown & orbiting crystal diamond
+      ctx.fillStyle = '#ff9ef2';
+      ctx.fillRect(x - 12, y - 61 + bob, 4, 6);
+      ctx.fillRect(x - 2, y - 64 + bob, 4, 9);
+      ctx.fillRect(x + 8, y - 61 + bob, 4, 6);
+      const ox = x + Math.round(Math.cos(time * 3.6) * 18);
+      const oy = y - 40 + Math.round(Math.sin(time * 3.6) * 6);
+      ctx.fillStyle = '#6ef5ff';
+      ctx.fillRect(ox - 4, oy - 4, 8, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox - 2, oy - 2, 4, 4);
     }
     // Hat / Helmet (Pip gets spotted mushroom cap!)
     if (npc.id === 'pip') {
@@ -1710,6 +1768,46 @@ export class GameRenderer {
       ctx.fillRect(x - 4, y - pr.r, 8, pr.r * 2);
       ctx.fillStyle = '#fff5b8';
       ctx.fillRect(x - 4, y - 4, 8, 8);
+    } else if (pr.kind === 'arc') {
+      const flick = Math.floor(time * 28) % 2;
+      ctx.fillStyle = 'rgba(76, 232, 255, 0.35)';
+      ctx.fillRect(x - 18, y - 6, 36, 12);
+      ctx.fillStyle = '#4ce8ff';
+      ctx.fillRect(x - 16, y - 2 + (flick ? -2 : 1), 12, 4);
+      ctx.fillRect(x - 4, y - 2 + (flick ? 2 : -1), 12, 4);
+      ctx.fillRect(x + 6, y - 2 + (flick ? -1 : 2), 10, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 12, y - 1, 24, 2);
+    } else if (pr.kind === 'scythe') {
+      ctx.translate(x, y);
+      ctx.rotate(time * 18 * (pr.vx >= 0 ? 1 : -1));
+      ctx.fillStyle = 'rgba(255, 174, 51, 0.32)';
+      this.fillPixelCircle(ctx, 0, 0, 20, 4);
+      ctx.fillStyle = '#ff6d1c';
+      ctx.fillRect(-16, -16, 32, 8);
+      ctx.fillRect(8, -12, 8, 24);
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(-12, -14, 24, 6);
+      ctx.fillRect(10, -10, 6, 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-4, -12, 14, 4);
+    } else if (pr.kind === 'nova') {
+      const pulse = Math.floor(time * 18) % 2;
+      ctx.fillStyle = 'rgba(202, 158, 255, 0.38)';
+      this.fillPixelCircle(ctx, x, y, 16 + pulse * 3, 4);
+      ctx.fillStyle = '#ca9eff';
+      ctx.fillRect(x - 10, y - 4, 20, 8);
+      ctx.fillRect(x - 4, y - 10, 8, 20);
+      ctx.fillStyle = '#ffe066';
+      ctx.fillRect(x - 6, y - 6, 12, 12);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 3, y - 3, 6, 6);
+    } else if (pr.kind === 'nova_shard') {
+      ctx.fillStyle = '#ca9eff';
+      ctx.fillRect(x - 8, y - 3, 16, 6);
+      ctx.fillRect(x - 3, y - 8, 6, 16);
+      ctx.fillStyle = '#fff5b8';
+      ctx.fillRect(x - 3, y - 3, 6, 6);
     } else {
       ctx.fillStyle = pr.color || '#7be8ff';
       ctx.fillRect(x - 10, y - 4, 20, 8);
@@ -1855,6 +1953,16 @@ export class GameRenderer {
         punch(pl.x, pl.y - 10, 90, 'rgba(247, 195, 72, 0.12)');
       }
     }
+    if (world.boostRings) {
+      for (const ring of world.boostRings) {
+        punch(ring.x, ring.y, 110, 'rgba(76, 232, 255, 0.13)');
+      }
+    }
+    if (world.shrines) {
+      for (const sh of world.shrines) {
+        if (!sh.used) punch(sh.x, sh.y - 30, 155, 'rgba(255, 158, 242, 0.16)');
+      }
+    }
     for (const it of world.items) {
       if (it.collected) continue;
       if (it.kind === 'sigil') punch(it.x, it.y, 155, 'rgba(255, 120, 212, 0.14)');
@@ -1907,7 +2015,7 @@ export class GameRenderer {
     const segColors = [
       '#5fa8d3', '#a67546', '#3caeb8', '#b96bff',
       '#4ec4e8', '#c9a659', '#e05d28', '#c94a1c',
-      '#4ce8ff', '#9c3d32', '#b98cff', '#ffae33',
+      '#4ce8ff', '#9c3d32', '#ff9ef2', '#b98cff', '#ffae33',
     ];
     const segH = gh / segColors.length;
     for (let i = 0; i < segColors.length; i++) {
@@ -2054,7 +2162,8 @@ export class GameRenderer {
           r < STRATA_ROWS.outer_core ? '#331510' :
           r < STRATA_ROWS.dynamo ? '#471b0d' :
           r < STRATA_ROWS.citadel ? '#102e42' :
-          r < STRATA_ROWS.temporal ? '#3b1916' :
+          r < STRATA_ROWS.prism ? '#3b1916' :
+          r < STRATA_ROWS.temporal ? '#261b54' :
           r < STRATA_ROWS.core ? '#241242' : '#4a1b0e';
       }
       if (t === T.LAVA) return '#ff6b1c';
@@ -2072,7 +2181,7 @@ export class GameRenderer {
     const showLocalZoom = availW >= 540 && availH >= 220;
     const gap = 16;
     const mh = Math.min(availH, 540);
-    // Tall 108x920 overview with clean readable width & depth tick gutter
+    // Tall 108x1220 overview with clean readable width & depth tick gutter
     const tickGutter = 34;
     const mw = Math.min(showLocalZoom ? 196 : Math.min(availW - tickGutter, 230), Math.max(122, Math.round(mh * 0.42)));
     const zw = showLocalZoom ? Math.min(310, availW - mw - tickGutter - gap - 16) : 0;
@@ -2104,11 +2213,12 @@ export class GameRenderer {
     // Full-world overview map (compressed cleanly in rows)
     const cw = mw / WORLD_COLS;
     const ch = mh / WORLD_ROWS;
-    const rowStep = WORLD_ROWS > mh ? 2 : 1;
+    const rowStep = WORLD_ROWS > mh * 2 ? 3 : WORLD_ROWS > mh ? 2 : 1;
     for (let r = 0; r < WORLD_ROWS; r += rowStep) {
       for (let c = 0; c < WORLD_COLS; c++) {
         let col = tileColorAt(r, c);
-        if (!col && rowStep === 2 && r + 1 < WORLD_ROWS) col = tileColorAt(r + 1, c);
+        if (!col && rowStep >= 2 && r + 1 < WORLD_ROWS) col = tileColorAt(r + 1, c);
+        if (!col && rowStep >= 3 && r + 2 < WORLD_ROWS) col = tileColorAt(r + 2, c);
         if (!col) continue;
         ctx.fillStyle = col;
         ctx.fillRect(ox + c * cw, oy + r * ch, Math.ceil(cw), Math.ceil(ch * rowStep) + 0.5);
@@ -2189,6 +2299,7 @@ export class GameRenderer {
       };
       if (world.springs) for (const sp of world.springs) zdot(sp.x + sp.w / 2, sp.y, '#45e6d3', 4);
       if (world.portals) for (const pt of world.portals) zdot(pt.x, pt.y - 24, pt.color || '#c978ff', 5);
+      if (world.shrines) for (const sh of world.shrines) if (!sh.used) zdot(sh.x, sh.y - 20, '#ff9ef2', 6);
       for (const cp of world.checkpoints) zdot(cp.x, cp.y - 16, cp.active ? '#73e08f' : '#6c7791', 6);
       for (const chst of world.chests) if (!chst.opened) zdot(chst.x, chst.y - 16, '#ffd866', 5);
       for (const it of world.items) {
@@ -2219,6 +2330,9 @@ export class GameRenderer {
     }
     if (world.portals) {
       for (const pt of world.portals) dot(pt.x, pt.y - 24, pt.color || '#c978ff', 4);
+    }
+    if (world.shrines) {
+      for (const sh of world.shrines) if (!sh.used) dot(sh.x, sh.y - 20, '#ff9ef2', 4);
     }
     for (const cp of world.checkpoints) dot(cp.x, cp.y - 16, cp.active ? '#73e08f' : '#6c7791', 5);
     for (const chst of world.chests) if (!chst.opened) dot(chst.x, chst.y - 16, '#ffd866', 3);
@@ -2474,6 +2588,107 @@ export class GameRenderer {
     ctx.font = '6px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
     ctx.fillText(pt.label || 'PORTAL', x, y - 72 + Math.round(Math.sin(time * 4) * 2));
+    ctx.restore();
+  }
+
+  // ==================== CORE DELVER 8.0 ENDGAME MECHANICS ====================
+  drawBoostRing(ctx, ring, time) {
+    const x = Math.round(ring.x);
+    const y = Math.round(ring.y);
+    const pulse = Math.sin(time * 7 + x) * 3;
+    const rad = Math.round(28 + pulse);
+    ctx.save();
+    ctx.fillStyle = 'rgba(76, 232, 255, 0.16)';
+    this.fillPixelCircle(ctx, x, y, rad + 10, 6);
+    ctx.strokeStyle = ring.color || '#4ce8ff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(12, rad - 7), 0, Math.PI * 2);
+    ctx.stroke();
+    // Directional arrow showing exact launch vector!
+    const ang = Math.atan2(ring.vy || -1, ring.vx || 0);
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.fillStyle = '#ffe066';
+    ctx.fillRect(-10, -3, 14, 6);
+    ctx.fillRect(2, -7, 5, 14);
+    ctx.fillRect(7, -4, 4, 8);
+    ctx.fillRect(11, -2, 3, 4);
+    ctx.restore();
+  }
+
+  drawLaserGate(ctx, lg, time) {
+    const x = Math.round(lg.x);
+    const y0 = Math.round(lg.yTop);
+    const y1 = Math.round(lg.yBot);
+    const phase = ((time + (lg.offset || 0)) % (lg.period || 3.2)) / (lg.period || 3.2);
+    const active = phase < 0.46;
+    const warn = !active && phase > 0.84;
+    ctx.save();
+    // Top & bottom emitter pylons
+    ctx.fillStyle = '#181a26';
+    ctx.fillRect(x - 12, y0 - 4, 24, 14);
+    ctx.fillRect(x - 12, y1 - 10, 24, 14);
+    ctx.fillStyle = active ? '#ff4242' : warn ? '#ffe066' : '#58627a';
+    ctx.fillRect(x - 8, y0, 16, 6);
+    ctx.fillRect(x - 8, y1 - 6, 16, 6);
+    if (active) {
+      const flick = Math.floor(time * 26) % 2;
+      ctx.fillStyle = 'rgba(255, 66, 66, 0.32)';
+      ctx.fillRect(x - 10 - flick * 2, y0 + 8, 20 + flick * 4, Math.max(0, y1 - y0 - 16));
+      ctx.fillStyle = lg.color || '#ff4d4d';
+      ctx.fillRect(x - 4, y0 + 8, 8, Math.max(0, y1 - y0 - 16));
+      ctx.fillStyle = '#fff5c8';
+      ctx.fillRect(x - 1, y0 + 8, 2, Math.max(0, y1 - y0 - 16));
+    } else if (warn) {
+      if (Math.floor(time * 20) % 2 === 0) {
+        ctx.fillStyle = 'rgba(255, 224, 102, 0.55)';
+        ctx.fillRect(x - 1, y0 + 8, 2, Math.max(0, y1 - y0 - 16));
+      }
+    }
+    ctx.restore();
+  }
+
+  drawShrine(ctx, sh, time) {
+    const x = Math.round(sh.x);
+    const y = Math.round(sh.y);
+    const used = !!sh.used;
+    const col = used ? '#5c667a' : (sh.color || '#ff9ef2');
+    ctx.save();
+    if (!used) {
+      const pulse = Math.round(Math.sin(time * 4 + x) * 5);
+      ctx.fillStyle = 'rgba(255, 158, 242, 0.20)';
+      this.fillPixelCircle(ctx, x, y - 34, 48 + pulse, 6);
+    }
+    // Ornate stone pedestal
+    ctx.fillStyle = '#141621';
+    ctx.fillRect(x - 24, y - 16, 48, 16);
+    ctx.fillRect(x - 14, y - 48, 28, 34);
+    ctx.fillStyle = '#484f66';
+    ctx.fillRect(x - 22, y - 14, 44, 12);
+    ctx.fillRect(x - 12, y - 46, 24, 32);
+    ctx.fillStyle = '#7580a1';
+    ctx.fillRect(x - 20, y - 14, 40, 3);
+    // Floating shrine crystal
+    const cy = y - 58 + (used ? 0 : Math.round(Math.sin(time * 4.5 + x) * 5));
+    ctx.fillStyle = col;
+    ctx.fillRect(x - 10, cy - 4, 20, 8);
+    ctx.fillRect(x - 5, cy - 12, 10, 24);
+    if (!used) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 3, cy - 6, 6, 12);
+      ctx.font = '6px "Press Start 2P", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#000';
+      ctx.fillText('SHRINE', x + 1, cy - 17);
+      ctx.fillStyle = '#fff0ff';
+      ctx.fillText('SHRINE', x, cy - 18);
+    }
     ctx.restore();
   }
 }
