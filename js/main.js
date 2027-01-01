@@ -1843,7 +1843,6 @@ class CoreDelverGame {
     p.grounded = false;
     const prevBottom = p.y + p.h / 2;
     p.prevBottom = prevBottom;
-    const fallSpeed = p.vy;
     p.y += p.vy * dt;
     this.resolveCollisionsY(p, prevBottom);
 
@@ -1879,16 +1878,6 @@ class CoreDelverGame {
       } else {
         sfx.land();
         this.particles.burst(p.x, p.y + p.h / 2, 5, '#c9baa2', 70, 0.22, 3, 220);
-        // Bug Fix #1: 0.32s grace window after leaving a ladder prevents unfair slide-off fall damage!
-        const recentLadder = (this.time - (p.lastLadderTime || -10)) < 0.32;
-        const recentVent = (this.time - (p.lastVentTime || -10)) < 0.48;
-        if (!this.peacefulMode && !recentLadder && !recentVent && !inWater && !p.inLowGrav && fallSpeed > 750 && (p.overdriveTimer || 0) <= 0) {
-          const fDmg = Math.round(((fallSpeed - 700) / 10) * this.getDiffConfig().dmgMult);
-          if (fDmg >= 6) {
-            this.damagePlayer(fDmg, 0, -180);
-            this.particles.text(p.x, p.y - 44, 'HARD FALL!', '#ffb86c', 12, 0.7);
-          }
-        }
       }
     }
 
